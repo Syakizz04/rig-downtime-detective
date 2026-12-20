@@ -1,0 +1,27 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Environment & secrets
+.env
+
+# Data & Databases (exclude binary DuckDB & raw downloads; track verified splits in git)
+data/*.duckdb
+data/*.duckdb.wal
+data/raw/
+data/processed/*
+!data/processed/sft_train.jsonl
+!data/processed/rlvr_train.jsonl
+!data/processed/holdout_eval.jsonl
+!data/processed/audit_50_npt_sft.md
+data/cache/
+
+# Checkpoints, logs & GGUF artifacts
+checkpoints/
+outputs/
+wandb/
+*.gguf
+*.safetensors

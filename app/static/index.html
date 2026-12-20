@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rig Downtime Detective — Volve Field Offline Control Room</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">RD</div>
+      <div>
+        <h1>Rig Downtime Detective <span class="tag-pill">Volve Field SFT + GRPO</span></h1>
+        <p class="subtitle">Offline-Ready Oil &amp; Gas AI &middot; Deterministic DuckDB SQL &amp; Pydantic NPT Verifier</p>
+      </div>
+    </div>
+    <div class="db-stats" id="dbStats">
+      <span class="stat-chip">Connecting to <code>volve.duckdb</code>...</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Control Rail -->
+    <aside class="sidebar">
+      <section class="card">
+        <div class="section-title">1. Task Mode</div>
+        <div class="segmented" id="taskTabs">
+          <button class="seg-btn active" data-task="sql">SQL Analytics</button>
+          <button class="seg-btn" data-task="npt_json">DDR &rarr; NPT JSON</button>
+        </div>
+
+        <label class="toggle-row" for="compareToggle">
+          <span><strong>Base vs. GRPO</strong> Side-by-Side</span>
+          <input type="checkbox" id="compareToggle" checked />
+        </label>
+
+        <label class="toggle-row" for="trapToggle" id="trapToggleRow">
+          <span>Unanswerable Trap Check</span>
+          <input type="checkbox" id="trapToggle" />
+        </label>
+      </section>
+
+      <section class="card">
+        <div class="section-title">2. Volve Showcase Presets</div>
+        <div id="presetList" class="preset-list"></div>
+
+        <div id="ddrPickerWrap" class="ddr-picker hidden">
+          <label for="ddrSampleSelect" class="field-label">Load Real DDR from <code>volve.duckdb</code></label>
+          <select id="ddrSampleSelect">
+            <option value="">-- Select an Equinor Volve rig day --</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">3. Inference Engine</div>
+        <label class="field-label" for="inferenceMode">Execution Source</label>
+        <select id="inferenceMode">
+          <option value="showcase">Offline Preset Showcase + Live DuckDB</option>
+          <option value="live">Live Local GGUF (Ollama / llama.cpp)</option>
+        </select>
+
+        <div id="liveConfigBox" class="live-config hidden">
+          <label class="field-label" for="baseUrlInput">Local OpenAI-Compatible URL</label>
+          <input type="text" id="baseUrlInput" value="http://localhost:11434/v1" />
+
+          <label class="field-label" for="grpoModelInput">GRPO GGUF Model Name</label>
+          <input type="text" id="grpoModelInput" value="volve-detective-grpo" />
+
+          <label class="field-label" for="baseModelInput">Zero-Shot Base Model Name</label>
+          <input type="text" id="baseModelInput" value="qwen3:4b" />
+        </div>
+      </section>
+
+      <section class="card">
+        <details>
+          <summary class="schema-summary">Volve DuckDB Schema Reference</summary>
+          <pre id="schemaDdlBox" class="schema-pre">Loading schema...</pre>
+        </details>
+      </section>
+    </aside>
+
+    <!-- Main Workspace -->
+    <section class="workspace">
+      <div class="card prompt-card">
+        <div class="prompt-header">
+          <span id="promptLabel" class="section-title">Engineering Question (North Sea Volve Field)</span>
+          <button id="runBtn" class="primary-btn">Run &amp; Verify in DuckDB</button>
+        </div>
+        <textarea id="promptInput" rows="5" placeholder="Ask an engineering question or paste a raw Daily Drilling Report..."></textarea>
+        <div id="errorBanner" class="error-banner hidden"></div>
+      </div>
+
+      <!-- Comparison Grid (1-col or 2-col Side-by-Side) -->
+      <div id="resultsGrid" class="results-grid two-col">
+        <div id="basePanel" class="model-panel"></div>
+        <div id="grpoPanel" class="model-panel"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
