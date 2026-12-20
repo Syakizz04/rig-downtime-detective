@@ -1,5 +1,7 @@
 # Rig Downtime Detective (Volve Field SFT + GRPO)
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Syakizz04/rig-downtime-detective/blob/main/notebooks/colab_runner.ipynb)
+
 Offline-ready, self-verifying Oil & Gas AI that turns offshore Daily Drilling Reports (DDRs) into structured Non-Productive Time (NPT) logs and answers engineering/management questions by writing and executing verified SQL across Equinor's North Sea Volve drilling and production data.
 
 ## Repository Structure
