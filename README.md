@@ -4,6 +4,14 @@
 
 Offline-ready, self-verifying Oil & Gas AI that turns offshore Daily Drilling Reports (DDRs) into structured Non-Productive Time (NPT) logs and answers engineering/management questions by writing and executing verified SQL across Equinor's North Sea Volve drilling and production data.
 
+## Benchmark Results (150-Question Holdout Set — Colab A100)
+
+| Model Stage | SQL Syntax % | Execution Acc (EX) | Hard Join EX | DDR → NPT JSON F1 | Trap Refusal % | A100 Speed (tok/s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Qwen3-4B (Zero-Shot Base)** | 53.0% | 51.0% | 5.7% | 3.3% | 85.0% | 4,413.4 |
+| **+ Stage 1 QLoRA SFT** | 93.0% | 74.0% | 42.9% | 32.2% | 85.0% | 3,482.4 |
+| **+ Stage 2 GRPO (RLVR)** | **98.0%** | **92.0%** | **85.7%** | **45.0%** | **85.0%** | 3,683.7 |
+
 ## Repository Structure
 
 ```text

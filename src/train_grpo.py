@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -137,6 +138,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--report-to", type=str, default="wandb", choices=["wandb", "none"])
     parser.add_argument("--export-gguf", action="store_true", help="Export Q4_K_M GGUF (~2.5 GB) after RL.")
     parser.add_argument("--gguf-quant", type=str, default="q4_k_m")
+    parser.add_argument(
+        "--drive-save-dir",
+        type=Path,
+        default=None,
+        help="Optional mounted Google Drive directory to immediately copy exported .gguf files into.",
+    )
     parser.add_argument("--push-to-hub", action="store_true")
     parser.add_argument("--hub-model-id", type=str, default=None, help="e.g. username/volve-detective-4b-grpo")
     return parser.parse_args(argv)
@@ -262,6 +269,50 @@ def run_grpo(args: argparse.Namespace) -> None:
             tokenizer,
             quantization_method=args.gguf_quant,
         )
+
+        # Locate all generated .gguf files across Unsloth candidate output locations
+        search_roots = [
+            gguf_dir,
+            Path(f"{gguf_dir}_gguf"),
+            args.output_dir,
+            Path.cwd(),
+        ]
+        found_ggufs: list[Path] = []
+        seen_paths: set[Path] = set()
+        for root in search_roots:
+            if root.exists():
+                for cand in root.glob("*.gguf"):
+                    resolved = cand.resolve()
+                    if resolved not in seen_paths:
+                        seen_paths.add(resolved)
+                        found_ggufs.append(resolved)
+
+        print(f"[Phase 4 GGUF] Discovered {len(found_ggufs)} GGUF file(s): {[str(p) for p in found_ggufs]}")
+
+        if args.drive_save_dir is not None:
+            args.drive_save_dir.mkdir(parents=True, exist_ok=True)
+            if found_ggufs:
+                for gguf_file in found_ggufs:
+                    target_name = f"volve-detective-4b-grpo-{args.gguf_quant.upper()}_{gguf_file.name}"
+                    dest = args.drive_save_dir / target_name
+                    print(f"[Google Drive Backup] Copying {gguf_file} -> {dest} ...")
+                    shutil.copy2(gguf_file, dest)
+                    print(f"[Google Drive Backup] Saved {dest} ({dest.stat().st_size / (1024**3):.2f} GB)")
+            else:
+                # Fallback: preserve LoRA adapter (~130 MB) to Drive so weights are never lost
+                lora_backup = args.drive_save_dir / "grpo_lora_adapter_backup"
+                if lora_backup.exists():
+                    shutil.rmtree(lora_backup)
+                shutil.copytree(lora_dir, lora_backup)
+                print(f"[Google Drive Backup] Warning: no .gguf found; backed up LoRA adapter -> {lora_backup}")
+
+            # Always back up the compact GRPO LoRA adapter (~130 MB) to Drive as well
+            lora_dest = args.drive_save_dir / "volve-detective-4b-grpo-lora"
+            if lora_dest.exists():
+                shutil.rmtree(lora_dest)
+            shutil.copytree(lora_dir, lora_dest)
+            print(f"[Google Drive Backup] Backed up GRPO LoRA adapter -> {lora_dest}")
+
         if args.push_to_hub and args.hub_model_id:
             gguf_hub_id = f"{args.hub_model_id}-GGUF"
             print(f"[Phase 4 GGUF] Uploading GGUF artifact -> {gguf_hub_id}")
