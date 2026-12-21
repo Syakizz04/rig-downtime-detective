@@ -1,9 +1,8 @@
 # Ollama Modelfile for Phase 4 Local Offline GGUF Deployment
-# Usage after downloading your exported Q4_K_M GGUF (~2.5 GB):
+# Usage:
 #   ollama create volve-detective-grpo -f app/Modelfile.volve
-#   ollama pull qwen3:4b   # (optional untouched zero-shot base model for side-by-side comparison)
 
-FROM ./checkpoints/volve-detective-4b-grpo/gguf_q4_k_m/unsloth.Q4_K_M.gguf
+FROM ./checkpoints/volve-detective-4b-grpo/gguf_q4_k_m/volve-detective-4b-grpo-Q4_K_M.gguf
 
 PARAMETER temperature 0.0
 PARAMETER num_ctx 4096

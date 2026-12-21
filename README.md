@@ -4,13 +4,13 @@
 
 Offline-ready, self-verifying Oil & Gas AI that turns offshore Daily Drilling Reports (DDRs) into structured Non-Productive Time (NPT) logs and answers engineering/management questions by writing and executing verified SQL across Equinor's North Sea Volve drilling and production data.
 
-## Benchmark Results (150-Question Holdout Set — Colab A100)
+## Benchmark Results (150-Question Holdout Set — Colab A100 & Local Q4_K_M GGUF)
 
-| Model Stage | SQL Syntax % | Execution Acc (EX) | Hard Join EX | DDR → NPT JSON F1 | Trap Refusal % | A100 Speed (tok/s) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Qwen3-4B (Zero-Shot Base)** | 53.0% | 51.0% | 5.7% | 3.3% | 85.0% | 4,413.4 |
-| **+ Stage 1 QLoRA SFT** | 93.0% | 74.0% | 42.9% | 32.2% | 85.0% | 3,482.4 |
-| **+ Stage 2 GRPO (RLVR)** | **98.0%** | **92.0%** | **85.7%** | **45.0%** | **85.0%** | 3,683.7 |
+| Model Stage | SQL Syntax % | Execution Acc (EX) | Hard Join EX | NPT Schema Valid % | DDR → NPT F1 | Trap Refusal % | Speed (tok/s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Qwen3-4B (Zero-Shot Base)** | 53.0% | 51.0% | 5.7% | — | 3.3% | 85.0% | 4,413.4 (A100 vLLM) |
+| **+ Stage 1 QLoRA SFT** | 91.0% | 71.0% | 31.4% | 93.3% | 45.6% | 85.0% | 3,107.6 (A100 vLLM) |
+| **+ Stage 2 GRPO (RLVR)** | **98.0%** | **92.0%** | **88.6%** | **100.0%** | **43.3%** | **85.0%** | 3,666.3 (A100) / **4.2 (Offline Laptop CPU)** |
 
 ## Repository Structure
 
@@ -72,13 +72,17 @@ python -m src.train_grpo --smoke-test --num-generations 8
 python -m src.train_grpo --num-generations 16 --max-steps 800 --export-gguf --gguf-quant q4_k_m
 ```
 
-## Phase 4 — Offline Control-Room Web Demo (`app/`)
+## Phase 4 — Offline Control-Room Web Demo (`app/` + `run_demo.sh`)
 
 ```bash
-# Optional: register your exported Q4_K_M GGUF with local Ollama for Live GGUF mode
-ollama create volve-detective-grpo -f app/Modelfile.volve
+# One-command 100% offline launcher (starts llama-server on your 2.4 GB Q4_K_M GGUF + FastAPI UI)
+# Pressing Ctrl+C cleanly stops BOTH processes so zero background tasks drain battery:
+./run_demo.sh
 
-# Launch the offline FastAPI Control-Room UI (includes instant Preset Showcase + Live GGUF modes)
-uv run uvicorn app.server:app --reload --port 8000
+# Or preview UI instantly without loading the 2.4 GB GGUF into RAM:
+uv run uvicorn app.server:app --port 8765
 ```
-Open `http://localhost:8000` to toggle **Base vs. GRPO Side-by-Side**, inspect `<think>` reasoning traces, verify read-only DuckDB SQL & Pydantic NPT extractions, and view auto-plotted SVG charts completely offline.
+Open `http://localhost:8765` to explore the **3-Tab Dark Offshore Slate UI**:
+1. **Ask Volve Data**: Plain-English questions $\rightarrow$ verified DuckDB SQL, auto-plotted SVG charts, and trap-question refusals.
+2. **Rig Report Analyzer**: Raw Equinor Daily Drilling Reports $\rightarrow$ visual NPT downtime KPI cards & Pydantic-validated JSON.
+3. **Before vs. After RL**: Your real Colab A100 Money Table (`5.7% → 88.6%` Hard Join EX) + interactive Untrained Base vs. Fine-Tuned GRPO failure-mode inspector.

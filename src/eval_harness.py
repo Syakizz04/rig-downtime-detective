@@ -88,7 +88,14 @@ def generate_openai_compatible(
             max_tokens=max_tokens,
             temperature=temperature,
         )
-        text = resp.choices[0].message.content or ""
+        msg = resp.choices[0].message
+        text = msg.content or ""
+        # Reattach `<think>` if an OpenAI-compatible server (e.g. newer llama-server) split reasoning_content
+        reasoning = getattr(msg, "reasoning_content", None) or (
+            (msg.model_extra or {}).get("reasoning_content") if hasattr(msg, "model_extra") else None
+        )
+        if reasoning and "<think>" not in text:
+            text = f"<think>\n{str(reasoning).strip()}\n</think>\n{text.lstrip()}"
         toks = (
             resp.usage.completion_tokens
             if (resp.usage and resp.usage.completion_tokens)

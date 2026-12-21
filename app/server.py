@@ -38,9 +38,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 load_dotenv(PROJECT_ROOT / ".env")
 
-DEFAULT_LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_BASE_URL", "http://localhost:11434/v1")
+DEFAULT_LOCAL_LLM_URL = os.environ.get("LOCAL_LLM_BASE_URL", "http://127.0.0.1:8081/v1")
 DEFAULT_BASE_MODEL = os.environ.get("LOCAL_BASE_MODEL", "qwen3:4b")
 DEFAULT_GRPO_MODEL = os.environ.get("LOCAL_GRPO_MODEL", "volve-detective-grpo")
+DEFAULT_GGUF_PATH = (
+    PROJECT_ROOT
+    / "checkpoints"
+    / "volve-detective-4b-grpo"
+    / "gguf_q4_k_m"
+    / "volve-detective-4b-grpo-Q4_K_M.gguf"
+)
 
 app = FastAPI(
     title="Rig Downtime Detective — Volve Field Offline Control Room",
@@ -402,7 +409,13 @@ def _call_live_llm(
         max_tokens=max_tokens,
     )
     elapsed = max(1e-6, time.perf_counter() - t0)
-    text = resp.choices[0].message.content or ""
+    msg = resp.choices[0].message
+    text = msg.content or ""
+    reasoning = getattr(msg, "reasoning_content", None) or (
+        (msg.model_extra or {}).get("reasoning_content") if hasattr(msg, "model_extra") else None
+    )
+    if reasoning and "<think>" not in text:
+        text = f"<think>\n{str(reasoning).strip()}\n</think>\n{text.lstrip()}"
     toks = (
         int(resp.usage.completion_tokens)
         if (resp.usage and resp.usage.completion_tokens)
@@ -544,9 +557,29 @@ def get_status() -> dict[str, Any]:
     finally:
         conn.close()
 
+    # Probe whether local llama-server / Ollama endpoint is currently online
+    live_llm_online = False
+    try:
+        import urllib.request
+
+        health_url = DEFAULT_LOCAL_LLM_URL.replace("/v1", "/health")
+        with urllib.request.urlopen(health_url, timeout=0.4) as r:
+            live_llm_online = r.status == 200
+    except Exception:
+        try:
+            import urllib.request
+
+            models_url = f"{DEFAULT_LOCAL_LLM_URL.rstrip('/')}/models"
+            with urllib.request.urlopen(models_url, timeout=0.4) as r:
+                live_llm_online = r.status == 200
+        except Exception:
+            live_llm_online = False
+
     return {
         "db_ready": True,
         "db_path": str(DEFAULT_DB_PATH.name),
+        "gguf_present": DEFAULT_GGUF_PATH.exists(),
+        "live_llm_online": live_llm_online,
         "tables": {
             "daily_production": prod_rows,
             "drilling_activities": ddr_rows,
