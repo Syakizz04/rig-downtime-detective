@@ -237,6 +237,30 @@ def run_grpo(args: argparse.Namespace) -> None:
         "args": training_args,
         "train_dataset": train_dataset,
     }
+    if args.drive_save_dir is not None:
+        from transformers import TrainerCallback  # type: ignore[import-not-found]
+
+        class _DriveLoRACheckpointCallback(TrainerCallback):
+            """Keep only the newest ~130 MB LoRA checkpoint synced to Google Drive mid-run."""
+
+            def on_save(self, cb_args: Any, state: Any, control: Any, **kwargs: Any) -> None:
+                ckpt_src = Path(cb_args.output_dir) / f"checkpoint-{state.global_step}"
+                if ckpt_src.is_dir() and args.drive_save_dir is not None:
+                    dest = args.drive_save_dir / "latest_grpo_checkpoint"
+                    tmp_dest = args.drive_save_dir / "latest_grpo_checkpoint_tmp"
+                    try:
+                        if tmp_dest.exists():
+                            shutil.rmtree(tmp_dest)
+                        shutil.copytree(ckpt_src, tmp_dest)
+                        if dest.exists():
+                            shutil.rmtree(dest)
+                        tmp_dest.rename(dest)
+                        print(f"[Google Drive Backup] Synced step {state.global_step} checkpoint -> {dest}")
+                    except Exception as exc:
+                        print(f"[Google Drive Backup] Mid-run checkpoint sync warning: {exc}")
+
+        trainer_kwargs["callbacks"] = [_DriveLoRACheckpointCallback()]
+
     trainer = GRPOTrainer(**filter_supported_kwargs(GRPOTrainer.__init__, trainer_kwargs))
 
     print("[Stage 2 GRPO] Launching RLVR training with live DuckDB execution verification...")
