@@ -311,7 +311,7 @@ class RunInferenceRequest(BaseModel):
     api_key: str = "ollama"
     base_model: str = DEFAULT_BASE_MODEL
     grpo_model: str = DEFAULT_GRPO_MODEL
-    max_tokens: int = Field(default=1024, ge=64, le=4096)
+    max_tokens: int = Field(default=512, ge=64, le=4096)
 
 
 class DirectSQLRequest(BaseModel):
@@ -397,7 +397,12 @@ def _call_live_llm(
         else f"{VOLVE_SCHEMA_DDL}\n\nQuestion: {user_input}"
     )
 
-    client = OpenAI(base_url=base_url, api_key=api_key or "ollama", timeout=90.0)
+    client = OpenAI(
+        base_url=base_url,
+        api_key=api_key or "ollama",
+        timeout=300.0,
+        max_retries=0,
+    )
     t0 = time.perf_counter()
     resp = client.chat.completions.create(
         model=model_name,

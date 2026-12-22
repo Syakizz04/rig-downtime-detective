@@ -45,6 +45,16 @@ echo "[1/2] Starting offline llama.cpp server (Q4_K_M GGUF) on http://127.0.0.1:
   --log-disable &
 LLAMA_PID=$!
 
+echo -n "Waiting for 2.4 GB GGUF model to load into RAM"
+for _ in {1..30}; do
+  if "${ROOT_DIR}/.venv/bin/python" -c "import urllib.request; assert 'ok' in urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=1).read().decode().lower()" 2>/dev/null; then
+    echo " -> Loaded!"
+    break
+  fi
+  echo -n "."
+  sleep 1
+done
+
 echo "[2/2] Starting Control-Room Web UI on http://localhost:8765 ..."
 "${ROOT_DIR}/.venv/bin/uvicorn" app.server:app --host 127.0.0.1 --port 8765 &
 WEB_PID=$!

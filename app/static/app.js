@@ -29,8 +29,10 @@ function resolveMode(presetId) {
   const sel = document.getElementById("inferenceMode").value;
   if (sel === "live") return "live";
   if (sel === "showcase") return "showcase";
-  if (state.liveOnline) return "live";
-  return presetId ? "showcase" : "live";
+  // Auto: presets render instantly (<10 ms) with live DuckDB execution so opening the page never blocks CPU;
+  // any custom user question (presetId === null) routes to the live local GGUF server!
+  if (presetId) return "showcase";
+  return state.liveOnline ? "live" : "showcase";
 }
 
 /* ========================================================================= */
@@ -281,6 +283,16 @@ async function runSqlQuery(presetObj = null) {
   const isTrap = Boolean(presetObj && presetObj.is_trap) || /15\/9-F-99|ESP_MOTOR/i.test(question);
   const mode = resolveMode(presetId);
 
+  let tickTimer = null;
+  if (mode === "live") {
+    let sec = 0;
+    btn.textContent = "Running GGUF (0s)...";
+    tickTimer = setInterval(() => {
+      sec += 1;
+      btn.textContent = `Running GGUF (${sec}s)...`;
+    }, 1000);
+  }
+
   try {
     const res = await fetch("/api/run", {
       method: "POST",
@@ -303,6 +315,7 @@ async function runSqlQuery(presetObj = null) {
     errEl.textContent = err.message;
     errEl.classList.remove("hidden");
   } finally {
+    if (tickTimer) clearInterval(tickTimer);
     btn.disabled = false;
     btn.textContent = "Run & verify";
   }
@@ -381,6 +394,16 @@ async function runNptExtraction(presetId = null) {
   const ddrText = document.getElementById("nptPromptInput").value.trim();
   const mode = resolveMode(presetId);
 
+  let tickTimer = null;
+  if (mode === "live") {
+    let sec = 0;
+    btn.textContent = "Extracting on CPU (0s)...";
+    tickTimer = setInterval(() => {
+      sec += 1;
+      btn.textContent = `Extracting on CPU (${sec}s)...`;
+    }, 1000);
+  }
+
   try {
     const res = await fetch("/api/run", {
       method: "POST",
@@ -403,6 +426,7 @@ async function runNptExtraction(presetId = null) {
     errEl.textContent = err.message;
     errEl.classList.remove("hidden");
   } finally {
+    if (tickTimer) clearInterval(tickTimer);
     btn.disabled = false;
     btn.textContent = "Extract NPT events";
   }
