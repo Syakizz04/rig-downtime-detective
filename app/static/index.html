@@ -3,150 +3,130 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rig Downtime Detective — Volve Field SFT + GRPO</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230b4f6c'/><text x='16' y='21' font-family='monospace' font-size='14' font-weight='bold' fill='%2338bdf8' text-anchor='middle'>RD</text></svg>" />
-  <link rel="stylesheet" href="/static/styles.css?v=3" />
+  <title>Rig Downtime Detective — Volve Field AI</title>
+  <link id="dynamicFavicon" rel="icon" href="/static/logos/logo-1.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Left Instrument Sidebar (Grouped like FYP Dashboard: Deployed System vs. Results) -->
+    <!-- Left Architectural Square Sidebar -->
     <aside class="nav-rail">
       <div class="rail-brand">
-        <div class="brand-kicker">VOLVE FIELD &middot; QWEN3-4B</div>
-        <div class="brand-name">Rig Downtime Detective</div>
+        <img id="brandLogoImg" src="/static/logos/logo-1.svg" alt="Brand Logo" class="brand-logo" />
+        <div>
+          <div id="brandNameText" class="brand-name">RIGSIGHT</div>
+          <div class="brand-kicker">Rig Downtime Detective</div>
+        </div>
+      </div>
+
+      <button id="newChatBtn" class="square-btn amber-outline full-w">+ New conversation</button>
+
+      <div class="nav-group">
+        <div class="nav-group-label">Workspace</div>
+        <button class="nav-item active" data-tab="chat-view">Ask Volve AI (Chat)</button>
+        <button class="nav-item" data-tab="npt-view">Rig report parser</button>
       </div>
 
       <div class="nav-group">
-        <div class="nav-group-label">Deployed system</div>
-        <button class="nav-item active" data-tab="sql-view">Ask Volve data (SQL)</button>
-        <button class="nav-item" data-tab="npt-view">Rig report analyzer (NPT)</button>
+        <div class="nav-group-label">Evaluation &amp; Brand</div>
+        <button class="nav-item" data-tab="bench-view">SFT vs. GRPO results</button>
+        <button class="nav-item" data-tab="brand-view">Pick name &amp; logo (4)</button>
       </div>
 
-      <div class="nav-group">
-        <div class="nav-group-label">Results</div>
-        <button class="nav-item" data-tab="bench-view">SFT vs. GRPO ablation</button>
-      </div>
-
+      <div class="rail-spacer"></div>
       <div class="rail-divider"></div>
 
       <div class="nav-group">
-        <div class="nav-group-label">Source</div>
         <div id="engineBadge" class="source-status">● Checking engine...</div>
-        <div id="dbRailCaption" class="rail-caption">Loading Volve DuckDB...</div>
+        <div id="dbRailCaption" class="rail-caption">15,634 prod &middot; 23,447 DDR</div>
         <button id="settingsBtn" class="square-btn ghost full-w">Engine &amp; schema</button>
       </div>
     </aside>
 
-    <!-- Main Ruled Instrument Page -->
+    <!-- Main Content Area -->
     <div class="page-area">
-      <!-- Collapsible Engine & Schema Panel -->
+      <!-- Collapsible Settings & Schema Drawer -->
       <section id="settingsDrawer" class="drawer-panel hidden">
         <div class="two-col">
           <div>
-            <div class="panel-heading">Inference source</div>
-            <label class="field-label" for="inferenceMode">Execution mode</label>
+            <div class="panel-heading">Inference engine</div>
+            <label class="field-label" for="inferenceMode">Mode</label>
             <select id="inferenceMode">
-              <option value="auto">Auto (Live local GGUF if up, else recorded preset)</option>
-              <option value="live">Live local GGUF (llama-server / Ollama)</option>
-              <option value="showcase">Recorded preset run</option>
+              <option value="auto">Auto (Instant presets · Live GGUF on custom prompts)</option>
+              <option value="live">Always Live Local GGUF (llama-server / Ollama)</option>
+              <option value="showcase">Preset Preview Only</option>
             </select>
-
-            <label class="field-label" for="baseUrlInput">OpenAI-compatible endpoint</label>
+            <label class="field-label" for="baseUrlInput">Local server URL</label>
             <input type="text" id="baseUrlInput" value="http://127.0.0.1:8081/v1" />
-
-            <label class="field-label" for="grpoModelInput">Served model alias</label>
+            <label class="field-label" for="grpoModelInput">Model alias</label>
             <input type="text" id="grpoModelInput" value="volve-detective-grpo" />
           </div>
           <div>
-            <div class="panel-heading">Normalized DuckDB schema</div>
+            <div class="panel-heading">Volve DuckDB schema</div>
             <pre id="schemaDdlBox" class="schema-pre">Loading schema...</pre>
           </div>
         </div>
       </section>
 
       <!-- ================================================================= -->
-      <!-- VIEW 1: ASK VOLVE DATA (DEPLOYED SQL VERIFIER)                    -->
+      <!-- VIEW 1: CHATGPT / GEMINI CONVERSATIONAL ASSISTANT                 -->
       <!-- ================================================================= -->
-      <main id="sql-view" class="tab-panel block-container">
-        <header class="page-header">
-          <h1>Ask Volve data</h1>
-          <p class="page-caption">
-            Natural-language engineering queries compiled to read-only DuckDB SQL and verified inside a 2.0-second execution sandbox across 15,634 daily production records and 23,447 hourly drilling logs.
-          </p>
-        </header>
+      <main id="chat-view" class="tab-panel chat-layout">
+        <div id="chatScroll" class="chat-scroll">
+          <!-- Empty-State Welcome Hero (Hidden once conversation starts) -->
+          <div id="chatWelcome" class="chat-welcome">
+            <img id="welcomeLogoImg" src="/static/logos/logo-1.svg" alt="Logo" class="welcome-logo" />
+            <h1 id="welcomeTitle">Ask anything about Equinor's Volve field</h1>
+            <p class="minimal-sub">Plain-English questions verified live against real North Sea production &amp; drilling data.</p>
 
-        <!-- 4 Square Instrument Metric Tiles -->
-        <section class="tile-grid cols-4" id="sqlMetricTiles">
-          <div class="metric-tile">
-            <div class="tile-label">Verification status</div>
-            <div class="tile-value" id="sqlTileStatus">—</div>
-            <div class="tile-delta" id="sqlTileDelta">awaiting query</div>
+            <div class="starter-grid" id="starterGrid"></div>
           </div>
-          <div class="metric-tile">
-            <div class="tile-label">DuckDB sandbox latency</div>
-            <div class="tile-value" id="sqlTileLatency">—</div>
-            <div class="tile-delta">read-only · 2.0 s cap</div>
-          </div>
-          <div class="metric-tile">
-            <div class="tile-label">Rows returned</div>
-            <div class="tile-value" id="sqlTileRows">—</div>
-            <div class="tile-delta" id="sqlTileCols">normalized wellbores</div>
-          </div>
-          <div class="metric-tile">
-            <div class="tile-label">Generation speed</div>
-            <div class="tile-value" id="sqlTileSpeed">—</div>
-            <div class="tile-delta" id="sqlTileSource">Q4_K_M GGUF</div>
-          </div>
-        </section>
 
-        <hr class="section-rule" />
+          <!-- Conversation Thread -->
+          <div id="chatThread" class="chat-thread"></div>
+        </div>
 
-        <!-- Query Input Square Box -->
-        <section class="square-panel">
-          <div class="panel-heading">Engineering question</div>
-          <div class="query-bar">
-            <textarea id="sqlPromptInput" rows="2" placeholder="Ask a question across daily_production, drilling_activities, and npt_events..."></textarea>
-            <button id="runSqlBtn" class="square-btn primary">Run &amp; verify</button>
+        <!-- Pinned Bottom Chat Input Bar -->
+        <div class="chat-composer-wrap">
+          <div class="chat-composer">
+            <textarea
+              id="sqlPromptInput"
+              rows="1"
+              placeholder="Ask a question about oil production, water cut, or rig downtime... (Enter to send)"
+            ></textarea>
+            <button id="runSqlBtn" class="square-btn primary">Send &rarr;</button>
           </div>
-          <div class="preset-strip" id="sqlPresetChips"></div>
-          <div id="sqlErrorBanner" class="alert-box hidden"></div>
-        </section>
-
-        <!-- Verified Output Section (Mirrored-Box Plot + Mono Table + Drawers) -->
-        <section id="sqlResultSection" class="hidden"></section>
+          <div class="composer-hint">
+            Every answer is checked inside a read-only 2.0s DuckDB sandbox &middot; Click any <span class="amber-txt">amber follow-up</span> to continue exploring.
+          </div>
+        </div>
       </main>
 
       <!-- ================================================================= -->
-      <!-- VIEW 2: RIG REPORT ANALYZER (DEPLOYED DDR -> NPT EXTRACTOR)       -->
+      <!-- VIEW 2: RIG REPORT PARSER (MINIMALIZED COPY + VISUAL NPT CARDS)   -->
       <!-- ================================================================= -->
       <main id="npt-view" class="tab-panel block-container hidden">
         <header class="page-header">
-          <h1>Rig report analyzer</h1>
-          <p class="page-caption">
-            Turns free-text offshore Daily Drilling Reports (DDRs) into Pydantic-validated Non-Productive Time (NPT) logs across five standardized categories: <code>equipment_failure</code>, <code>stuck_pipe</code>, <code>waiting_on_weather</code>, <code>circulation_loss</code>, and <code>well_control</code>.
-          </p>
+          <h1>Rig report parser</h1>
+          <p class="page-caption">Turn raw hourly drilling logs into structured downtime incidents.</p>
         </header>
 
         <section class="tile-grid cols-4">
           <div class="metric-tile">
             <div class="tile-label">Wellbore</div>
             <div class="tile-value" id="nptTileWell">—</div>
-            <div class="tile-delta">normalized NPD ID</div>
           </div>
           <div class="metric-tile">
-            <div class="tile-label">Report date</div>
+            <div class="tile-label">Date</div>
             <div class="tile-value" id="nptTileDate">—</div>
-            <div class="tile-delta">North Sea rig shift</div>
           </div>
           <div class="metric-tile">
-            <div class="tile-label">Total NPT hours</div>
+            <div class="tile-label">Downtime</div>
             <div class="tile-value" id="nptTileHours">—</div>
-            <div class="tile-delta" id="nptTileFlag">0.0–24.0 h window</div>
           </div>
           <div class="metric-tile">
-            <div class="tile-label">Schema check</div>
+            <div class="tile-label">Schema</div>
             <div class="tile-value" id="nptTileSchema">—</div>
-            <div class="tile-delta">DDRNPTExtraction</div>
           </div>
         </section>
 
@@ -154,80 +134,70 @@
 
         <div class="two-col">
           <section class="square-panel">
-            <div class="panel-heading">Stripped hourly drilling log</div>
-            <label class="field-label" for="ddrSampleSelect">Select recorded Equinor DDR from <code>volve.duckdb</code></label>
+            <div class="panel-heading">Daily drilling report</div>
             <select id="ddrSampleSelect">
-              <option value="preset">15/9-19 A · 1997-07-26 (hose, BOP pod &amp; stuck string)</option>
+              <option value="preset">15/9-19 A · 1997-07-26 (Hose, BOP pod &amp; stuck pipe)</option>
             </select>
-
-            <label class="field-label" for="nptPromptInput">Raw engineer comments</label>
-            <textarea id="nptPromptInput" rows="13"></textarea>
-
+            <textarea id="nptPromptInput" rows="13" style="margin-top:0.65rem;"></textarea>
             <div class="action-row">
-              <button id="runNptBtn" class="square-btn primary">Extract NPT events</button>
+              <button id="runNptBtn" class="square-btn primary">Extract downtime</button>
             </div>
             <div id="nptErrorBanner" class="alert-box hidden"></div>
           </section>
 
           <section id="nptResultSection" class="square-panel">
-            <div class="empty-state">Run <strong>Extract NPT events</strong> to parse hourly rig logs.</div>
+            <div class="empty-state">Select a report and click <strong>Extract downtime</strong>.</div>
           </section>
         </div>
       </main>
 
       <!-- ================================================================= -->
-      <!-- VIEW 3: SFT VS. GRPO ABLATION (SQUARE MATRIX + SIDE-BY-SIDE)      -->
+      <!-- VIEW 3: SFT VS. GRPO RESULTS (SQUARE MATRIX + SIDE-BY-SIDE)       -->
       <!-- ================================================================= -->
       <main id="bench-view" class="tab-panel block-container hidden">
         <header class="page-header">
-          <h1>SFT vs. GRPO execution-reward ablation</h1>
-          <p class="page-caption">
-            Evaluated on 150 strictly disjoint Volve holdout prompts (100 answerable SQL across Easy, Medium Ratio, and Hard Multi-Table Joins, 20 unanswerable traps, and 30 DDR extractions). Proposed method: <strong>Stage 2 GRPO (RLVR)</strong>. Anchor baseline: <strong>Zero-Shot Qwen3-4B</strong>.
-          </p>
+          <h1>SFT vs. GRPO benchmark</h1>
+          <p class="page-caption">Zero-shot Qwen3-4B vs. execution-verified RL on 150 holdout tests.</p>
         </header>
 
         <section class="tile-grid cols-4">
           <div class="metric-tile">
-            <div class="tile-label">Hard multi-table join EX</div>
-            <div class="tile-value emerald">88.6%</div>
-            <div class="tile-delta">5.7% base &rarr; 31.4% SFT</div>
+            <div class="tile-label">Hard multi-table joins</div>
+            <div class="tile-value amber-txt">88.6%</div>
+            <div class="tile-delta">up from 5.7% base</div>
           </div>
           <div class="metric-tile">
-            <div class="tile-label">Overall SQL EX</div>
+            <div class="tile-label">Overall SQL accuracy</div>
             <div class="tile-value emerald">92.0%</div>
-            <div class="tile-delta">+41.0 pts over base</div>
+            <div class="tile-delta">up from 51.0% base</div>
           </div>
           <div class="metric-tile">
-            <div class="tile-label">SQL syntax validity</div>
+            <div class="tile-label">SQL syntax valid</div>
             <div class="tile-value">98.0%</div>
-            <div class="tile-delta">53.0% zero-shot base</div>
+            <div class="tile-delta">up from 53.0% base</div>
           </div>
           <div class="metric-tile">
-            <div class="tile-label">NPT Pydantic schema valid</div>
+            <div class="tile-label">NPT schema valid</div>
             <div class="tile-value emerald">100.0%</div>
-            <div class="tile-delta">43.3% category F1 (3.3% base)</div>
+            <div class="tile-delta">43.3% category F1</div>
           </div>
         </section>
 
         <hr class="section-rule" />
 
-        <!-- FYP-Style Square Matrix Heatmap (Stage x Metric Slice, 2px square gaps) -->
         <div class="two-col">
           <section class="square-panel">
-            <div class="panel-heading">Stage &times; evaluation slice matrix (%)</div>
+            <div class="panel-heading">Accuracy matrix (%)</div>
             <div id="ablationMatrixBox"></div>
-            <p class="legend-note">
-              <strong>Reading the colours.</strong> Sequential slate-to-cyan ramp (<span class="cyan-txt">higher = stronger accuracy</span>); headline method <strong>Stage 2 GRPO</strong> sits in the bottom row.
-            </p>
           </section>
 
           <section class="square-panel">
-            <div class="panel-heading">Holdout benchmark summary (N = 150)</div>
+            <div class="panel-heading">150-question holdout table</div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Arm</th>
+                    <th>Stage</th>
                     <th>Syntax</th>
                     <th>Overall EX</th>
                     <th>Hard Join</th>
@@ -245,7 +215,7 @@
                     <td>85.0%</td>
                   </tr>
                   <tr>
-                    <td>+ Stage 1 QLoRA SFT</td>
+                    <td>+ Stage 1 SFT</td>
                     <td>91.0%</td>
                     <td>71.0%</td>
                     <td>31.4%</td>
@@ -253,7 +223,7 @@
                     <td>85.0%</td>
                   </tr>
                   <tr class="winner-row">
-                    <td><strong>+ Stage 2 GRPO (RLVR)</strong></td>
+                    <td><strong>+ Stage 2 GRPO</strong></td>
                     <td><strong>98.0%</strong></td>
                     <td><strong>92.0%</strong></td>
                     <td><strong>88.6%</strong></td>
@@ -268,10 +238,9 @@
 
         <hr class="section-rule" />
 
-        <!-- Failure-Mode Side-by-Side Square Inspector -->
         <section class="square-panel">
-          <div class="panel-heading">Failure-mode ablation: Zero-Shot Base vs. Stage 2 GRPO</div>
-          <div id="compareChips" class="preset-strip"></div>
+          <div class="panel-heading">Before vs. after failure inspector</div>
+          <div id="compareChips" class="preset-strip" style="margin-top:0;"></div>
           <div id="comparePromptBox" class="compare-prompt"></div>
           <div class="two-col">
             <div id="compareBaseCard" class="compare-square"></div>
@@ -279,9 +248,92 @@
           </div>
         </section>
       </main>
+
+      <!-- ================================================================= -->
+      <!-- VIEW 4: INTERACTIVE BRAND NAME, COLOR THEORY & 4-LOGO PICKER      -->
+      <!-- ================================================================= -->
+      <main id="brand-view" class="tab-panel block-container hidden">
+        <header class="page-header">
+          <h1>Brand identity &amp; color theory</h1>
+          <p class="page-caption">Click any logo or name below to preview it live across the dashboard.</p>
+        </header>
+
+        <section class="square-panel">
+          <div class="panel-heading">1. Choose minimalist logo (4 geometric options)</div>
+          <div class="logo-picker-grid" id="logoPickerGrid">
+            <button class="logo-card active" data-logo="/static/logos/logo-1.svg">
+              <img src="/static/logos/logo-1.svg" alt="Logo 1" />
+              <div class="logo-card-title">01 &middot; Derrick Monolith</div>
+              <div class="logo-card-sub">A-frame rig tower + amber rotary core</div>
+            </button>
+            <button class="logo-card" data-logo="/static/logos/logo-2.svg">
+              <img src="/static/logos/logo-2.svg" alt="Logo 2" />
+              <div class="logo-card-title">02 &middot; Strata &amp; Wellbore</div>
+              <div class="logo-card-sub">3 rock layers pierced to amber reservoir</div>
+            </button>
+            <button class="logo-card" data-logo="/static/logos/logo-3.svg">
+              <img src="/static/logos/logo-3.svg" alt="Logo 3" />
+              <div class="logo-card-title">03 &middot; Telemetry Step-Pulse</div>
+              <div class="logo-card-sub">Square downtime step-wave + trigger node</div>
+            </button>
+            <button class="logo-card" data-logo="/static/logos/logo-4.svg">
+              <img src="/static/logos/logo-4.svg" alt="Logo 4" />
+              <div class="logo-card-title">04 &middot; Bauhaus Dual-Square</div>
+              <div class="logo-card-sub">Interlocking cyan frame &amp; amber core</div>
+            </button>
+          </div>
+        </section>
+
+        <section class="square-panel">
+          <div class="panel-heading">2. Choose dashboard name</div>
+          <div class="name-picker-grid" id="namePickerGrid">
+            <button class="name-card active" data-name="RIGSIGHT">
+              <div class="name-title">RIGSIGHT</div>
+              <div class="name-sub">Clean 2-syllable product brand — drilling + instant analytical clarity.</div>
+            </button>
+            <button class="name-card" data-name="VOLVE // PULSE">
+              <div class="name-title">VOLVE // PULSE</div>
+              <div class="name-sub">Industrial telemetry aesthetic tied directly to Equinor's Volve field.</div>
+            </button>
+            <button class="name-card" data-name="DERRICK">
+              <div class="name-title">DERRICK</div>
+              <div class="name-sub">Iconic offshore rig tower + sharp single-word detective persona.</div>
+            </button>
+            <button class="name-card" data-name="STRATA">
+              <div class="name-title">STRATA</div>
+              <div class="name-sub">Subsurface rock layers + structured SQL data layers.</div>
+            </button>
+            <button class="name-card" data-name="BOREAL">
+              <div class="name-title">BOREAL</div>
+              <div class="name-sub">Northern / North Sea heritage — calm, modern technical instrument.</div>
+            </button>
+          </div>
+        </section>
+
+        <section class="square-panel">
+          <div class="panel-heading">3. 60–30–10 Complementary Color Theory</div>
+          <div class="swatch-grid">
+            <div class="swatch-tile">
+              <div class="swatch-bar" style="background:#0F1722;border:1px solid #243447;"></div>
+              <div class="swatch-code">60% &middot; #090E15 / #0F1722</div>
+              <div class="swatch-desc">Deep Offshore Slate — low-fatigue dark canvas.</div>
+            </div>
+            <div class="swatch-tile">
+              <div class="swatch-bar" style="background:#38BDF8;"></div>
+              <div class="swatch-code">30% &middot; #38BDF8 (Hue 199&deg;)</div>
+              <div class="swatch-desc">Cyan-Blue — primary structure, SQL &amp; data series.</div>
+            </div>
+            <div class="swatch-tile">
+              <div class="swatch-bar" style="background:#F59E0B;"></div>
+              <div class="swatch-code">10% &middot; #F59E0B (Hue 38&deg;)</div>
+              <div class="swatch-desc">Signal Amber (True 180&deg; Complement) — peak bars, follow-up prompts &amp; NPT callouts.</div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
   </div>
 
-  <script src="/static/app.js?v=3"></script>
+  <script src="/static/app.js?v=4"></script>
 </body>
 </html>

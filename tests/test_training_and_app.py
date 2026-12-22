@@ -90,6 +90,11 @@ def test_offline_demo_fastapi_endpoints_and_side_by_side_presets() -> None:
     assert index_resp.status_code == 200
     assert "Rig Downtime Detective" in index_resp.text
 
+    for logo_idx in range(1, 5):
+        logo_resp = client.get(f"/static/logos/logo-{logo_idx}.svg")
+        assert logo_resp.status_code == 200
+        assert "<svg" in logo_resp.text
+
     status_resp = client.get("/api/status")
     assert status_resp.status_code == 200
     st = status_resp.json()
@@ -116,6 +121,8 @@ def test_offline_demo_fastapi_endpoints_and_side_by_side_presets() -> None:
         assert run_resp.status_code == 200, f"Preset {preset['id']} failed: {run_resp.text}"
         payload = run_resp.json()
         assert payload["grpo"]["verified"] is True, f"GRPO failed on {preset['id']}: {payload['grpo']}"
+        assert len(payload["grpo"]["followups"]) == 3
+        assert len(payload["grpo"]["plain_summary"]) > 10
         # Base showcase demonstrates failure modes (0 rows on unnormalized join, unprotected div, trap SQL guess, bad JSON)
         if preset["id"] != "oil_vs_npt_by_well":
             assert payload["base"]["verified"] is False

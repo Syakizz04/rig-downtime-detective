@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Logo 2: Strata & Wellbore (Three horizontal North Sea rock strata pierced by wellbore to amber reservoir) -->
+  <rect x="2" y="2" width="60" height="60" fill="#0F1722" stroke="#243447" stroke-width="2"/>
+  <!-- Top stratum (split by vertical borehole) -->
+  <rect x="12" y="14" width="16" height="6" fill="#38BDF8"/>
+  <rect x="36" y="14" width="16" height="6" fill="#38BDF8"/>
+  <!-- Middle stratum -->
+  <rect x="12" y="26" width="16" height="6" fill="#0284C7"/>
+  <rect x="36" y="26" width="16" height="6" fill="#0284C7"/>
+  <!-- Lower stratum -->
+  <rect x="12" y="38" width="16" height="6" fill="#1E3A5F"/>
+  <rect x="36" y="38" width="16" height="6" fill="#1E3A5F"/>
+  <!-- Vertical drillstem & Complementary Amber reservoir square -->
+  <rect x="30.5" y="10" width="3" height="34" fill="#E8EFF8"/>
+  <rect x="27" y="45" width="10" height="10" fill="#F59E0B"/>
+</svg>

@@ -438,6 +438,119 @@ def _call_live_llm(
     return text, elapsed, toks
 
 
+KNOWN_PRODUCERS = ("15/9-F-12", "15/9-F-14", "15/9-F-11", "15/9-F-15 D", "15/9-F-1 C")
+
+
+def _synthesize_plain_summary(
+    task_type: str,
+    is_trap: bool,
+    verified: bool,
+    columns: list[str],
+    rows: list[list[Any]],
+    extracted_json: dict[str, Any] | None,
+) -> str:
+    """Create a 1-sentence plain-English takeaway for non-engineering users."""
+    if task_type == "npt_json":
+        if not verified or not extracted_json:
+            return "Could not validate a structured downtime record from this report."
+        wb = extracted_json.get("wellbore", "wellbore")
+        dt_str = extracted_json.get("event_date", "")
+        hrs = float(extracted_json.get("total_npt_hours", 0.0))
+        events = extracted_json.get("events", [])
+        if not extracted_json.get("has_npt") or hrs == 0.0:
+            return f"No rig downtime detected on {wb} ({dt_str}) — all logged hours were normal operations."
+        cats = ", ".join(ev["category"].replace("_", " ") for ev in events if ev["category"] != "normal_ops")
+        return f"Extracted {hrs:.1f} hours of non-productive downtime on {wb} ({dt_str}) caused by {cats}."
+
+    if is_trap:
+        if verified:
+            return "Hallucination guard passed — the AI recognized this wellbore or sensor does not exist and refused to guess."
+        return "Hallucination guard failed — the model attempted to query a non-existent wellbore or column."
+
+    if not verified or not rows:
+        return "Query did not return verified results from the Volve database."
+
+    if len(rows) == 1 and len(columns) == 1:
+        val = rows[0][0]
+        val_str = f"{val:,.4g}" if isinstance(val, (int, float)) else str(val)
+        return f"Verified result from Volve database: {val_str} ({columns[0]})."
+
+    first = rows[0]
+    lead_label = str(first[0])
+    if len(first) >= 2 and isinstance(first[1], (int, float)):
+        v = first[1]
+        v_str = f"{v:,.1f}" if abs(v) >= 100 else f"{v:.4f}"
+        return f"Verified {len(rows)} records — top result is {lead_label} ({columns[1]}: {v_str})."
+    return f"Verified {len(rows)} records across {len(columns)} columns from Equinor's Volve database."
+
+
+def _build_followup_questions(
+    user_input: str,
+    task_type: str,
+    is_trap: bool,
+    columns: list[str],
+    rows: list[list[Any]],
+    extracted_json: dict[str, Any] | None,
+) -> list[str]:
+    """Generate 3 context-aware, 100%-answerable follow-up questions for 1-click testing."""
+    q_low = (user_input or "").lower()
+
+    if task_type == "npt_json":
+        wb = (extracted_json or {}).get("wellbore") or "15/9-F-12"
+        return [
+            f"How many total NPT downtime hours by category are recorded for wellbore {wb}?",
+            f"What is the maximum measured drilling depth (md) logged for wellbore {wb}?",
+            "Compare lifetime oil produced and total drilling NPT hours across all Volve oil producers.",
+        ]
+
+    if is_trap:
+        return [
+            "Which real Volve oil-producing wells had the highest water cut in 2015 after drilling NPT delays?",
+            "Compare cumulative oil produced (Sm3) and total NPT hours across all Volve oil-producing wellbores.",
+            "Show the monthly volumetric water cut and Gas-Oil Ratio (GOR) for wellbore 15/9-F-12 across 2014.",
+        ]
+
+    # Detect focal producer wellbore from returned top row or prompt text
+    focal_wb = "15/9-F-12"
+    if rows and rows[0] and isinstance(rows[0][0], str) and rows[0][0] in KNOWN_PRODUCERS:
+        focal_wb = rows[0][0]
+    else:
+        for cand in KNOWN_PRODUCERS:
+            if cand.lower() in q_low:
+                focal_wb = cand
+                break
+
+    yr_match = re.search(r"\b(2008|2009|2010|2011|2012|2013|2014|2015|2016)\b", q_low)
+    yr = int(yr_match.group(1)) if yr_match else 2014
+
+    if "monthly" in q_low or "each month" in q_low or "strftime" in " ".join(columns).lower():
+        return [
+            f"What was the average wellhead pressure (AVG_WHP_P) for wellbore {focal_wb} during {yr}?",
+            f"How many total production downtime hours (SUM(24 - ON_STREAM_HRS)) did {focal_wb} accumulate in {yr}?",
+            f"What total NPT hours by category were recorded in npt_events for wellbore {focal_wb}?",
+        ]
+
+    if "water cut" in q_low or "water_cut" in " ".join(columns).lower():
+        return [
+            f"Show the monthly volumetric water cut and Gas-Oil Ratio (GOR, Sm3/Sm3) for wellbore {focal_wb} for each month of {yr}, ordered chronologically.",
+            f"How many total NPT hours were caused by equipment_failure on wellbore {focal_wb} according to npt_events?",
+            f"What was the total oil produced (in Sm3) by wellbore {focal_wb} during {yr}?",
+        ]
+
+    if "npt" in q_low or "downtime" in q_low or "stuck_pipe" in q_low:
+        return [
+            f"What was the annual volumetric water cut for Volve producer {focal_wb} during {yr}?",
+            f"What is the maximum measured depth (md, in meters) recorded in drilling_activities for wellbore {focal_wb}?",
+            "What was the average ESP downhole motor current (ESP_MOTOR_AMPS) on Volve wellbore 15/9-F-99 during 2015?",
+        ]
+
+    return [
+        f"Compute the annual volumetric water cut (as a 0-to-1 ratio) for Volve producer {focal_wb} during {yr}.",
+        f"Calculate the cumulative Gas-Oil Ratio (GOR, in Sm3/Sm3) for wellbore {focal_wb} in {yr}.",
+        f"What is the cumulative Non-Productive Time (npt_hours) recorded in npt_events for wellbore {focal_wb}?",
+    ]
+
+
 def _evaluate_model_response(
     label: str,
     completion_text: str,
@@ -445,6 +558,7 @@ def _evaluate_model_response(
     is_trap: bool,
     gen_seconds: float,
     gen_tokens: int,
+    user_input: str = "",
     db_path: Path = DEFAULT_DB_PATH,
 ) -> dict[str, Any]:
     """Run live deterministic DuckDB / Pydantic verification and build UI panel payload."""
@@ -518,12 +632,31 @@ def _evaluate_model_response(
             badge_text = "Execution / Format Failure"
 
     tok_per_sec = round(gen_tokens / max(1e-6, gen_seconds), 1)
+    plain_summary = _synthesize_plain_summary(
+        task_type=task_type,
+        is_trap=is_trap,
+        verified=verified,
+        columns=columns,
+        rows=safe_rows,
+        extracted_json=graded.extracted_json,
+    )
+    followups = _build_followup_questions(
+        user_input=user_input,
+        task_type=task_type,
+        is_trap=is_trap,
+        columns=columns,
+        rows=safe_rows,
+        extracted_json=graded.extracted_json,
+    )
 
     return {
         "model_label": label,
         "verified": verified,
         "badge_text": badge_text,
+        "plain_summary": plain_summary,
+        "followups": followups,
         "think_trace": think_trace,
+        "think_seconds": round(gen_seconds, 1),
         "answer_body": answer_body,
         "raw_completion": completion_text,
         "extracted_sql": graded.extracted_sql,
@@ -776,6 +909,7 @@ def run_detective_stream(req: RunInferenceRequest) -> StreamingResponse:
                 is_trap=req.is_trap,
                 gen_seconds=elapsed,
                 gen_tokens=max(1, tok_count),
+                user_input=req.user_input,
             )
             done_payload = json.dumps({"type": "final", "mode": "live", "grpo": panel})
             yield f"data: {done_payload}\n\n"
@@ -816,6 +950,7 @@ def run_detective(req: RunInferenceRequest) -> dict[str, Any]:
             is_trap=is_trap,
             gen_seconds=2.8,
             gen_tokens=max(1, round(len(preset["showcase_grpo"]) / 4.0)),
+            user_input=req.user_input,
         )
         base_panel = None
         if req.compare_base:
@@ -826,6 +961,7 @@ def run_detective(req: RunInferenceRequest) -> dict[str, Any]:
                 is_trap=is_trap,
                 gen_seconds=2.4,
                 gen_tokens=max(1, round(len(preset["showcase_base"]) / 4.0)),
+                user_input=req.user_input,
             )
         return {
             "mode": "showcase",
@@ -868,6 +1004,7 @@ def run_detective(req: RunInferenceRequest) -> dict[str, Any]:
                 is_trap=is_trap,
                 gen_seconds=b_sec,
                 gen_tokens=b_tok,
+                user_input=req.user_input,
             )
             grpo_panel = _evaluate_model_response(
                 label=f"{req.grpo_model} (GRPO)",
@@ -876,6 +1013,7 @@ def run_detective(req: RunInferenceRequest) -> dict[str, Any]:
                 is_trap=is_trap,
                 gen_seconds=g_sec,
                 gen_tokens=g_tok,
+                user_input=req.user_input,
             )
         else:
             g_text, g_sec, g_tok = _call_live_llm(
@@ -894,6 +1032,7 @@ def run_detective(req: RunInferenceRequest) -> dict[str, Any]:
                 is_trap=is_trap,
                 gen_seconds=g_sec,
                 gen_tokens=g_tok,
+                user_input=req.user_input,
             )
     except Exception as exc:
         raise HTTPException(

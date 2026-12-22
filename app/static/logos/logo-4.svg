@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Logo 4: Bauhaus Dual-Square Platform (Interlocking architectural cyan frame + offset amber core square) -->
+  <rect x="2" y="2" width="60" height="60" fill="#0F1722" stroke="#243447" stroke-width="2"/>
+  <!-- Outer structural cyan square -->
+  <rect x="14" y="14" width="28" height="28" stroke="#38BDF8" stroke-width="3"/>
+  <!-- Offset inner complementary amber square -->
+  <rect x="30" y="30" width="20" height="20" fill="#F59E0B"/>
+  <!-- Negative-space intersection cut -->
+  <rect x="30" y="30" width="12" height="12" fill="#0F1722" stroke="#38BDF8" stroke-width="2.5"/>
+</svg>

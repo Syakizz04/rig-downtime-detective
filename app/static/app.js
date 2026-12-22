@@ -1,10 +1,12 @@
-/* FYP Scientific-Instrument Square UI + Dark Offshore Slate Charts & Heatmap */
+/* Conversational Chat + Complementary Blue/Amber Charts + 1-Click Follow-Ups */
 
 const state = {
   liveOnline: false,
   presets: [],
   ddrSamples: [],
-  selectedSqlPresetId: null,
+  brandName: localStorage.getItem("volve_brand_name") || "RIGSIGHT",
+  brandLogo: localStorage.getItem("volve_brand_logo") || "/static/logos/logo-1.svg",
+  busy: false,
 };
 
 function escapeHtml(val) {
@@ -29,14 +31,37 @@ function resolveMode(presetId) {
   const sel = document.getElementById("inferenceMode").value;
   if (sel === "live") return "live";
   if (sel === "showcase") return "showcase";
-  // Auto: presets render instantly (<10 ms) with live DuckDB execution so opening the page never blocks CPU;
-  // any custom user question (presetId === null) routes to the live local GGUF server!
   if (presetId) return "showcase";
   return state.liveOnline ? "live" : "showcase";
 }
 
+function applyBrandIdentity(name, logoUrl) {
+  state.brandName = name;
+  state.brandLogo = logoUrl;
+  localStorage.setItem("volve_brand_name", name);
+  localStorage.setItem("volve_brand_logo", logoUrl);
+
+  document.getElementById("brandNameText").textContent = name;
+  document.getElementById("brandLogoImg").src = logoUrl;
+  document.getElementById("welcomeLogoImg").src = logoUrl;
+  document.getElementById("dynamicFavicon").href = logoUrl;
+  document.querySelectorAll(".ai-avatar-img").forEach((img) => {
+    img.src = logoUrl;
+  });
+  document.querySelectorAll(".ai-brand-lbl").forEach((el) => {
+    el.textContent = name;
+  });
+
+  document.querySelectorAll(".logo-card").forEach((c) => {
+    c.classList.toggle("active", c.dataset.logo === logoUrl);
+  });
+  document.querySelectorAll(".name-card").forEach((c) => {
+    c.classList.toggle("active", c.dataset.name === name);
+  });
+}
+
 /* ========================================================================= */
-/* FYP-STYLE SCIENTIFIC SVG CHART (Mirrored Box, Outside Ticks, No X-Grid)   */
+/* SCIENTIFIC MIRRORED-BOX CHART (Cyan Series + Complementary Amber Peak!)   */
 /* ========================================================================= */
 function renderInstrumentChart(chart) {
   if (!chart || !chart.labels || !chart.series || chart.series.length === 0) return "";
@@ -44,20 +69,20 @@ function renderInstrumentChart(chart) {
   const primary = chart.series[0];
   const vals = primary.values.map((v) => Number(v) || 0);
   const maxVal = Math.max(...vals, 1e-6);
+  const peakIdx = vals.indexOf(Math.max(...vals));
 
-  const W = 540;
-  const H = 225;
-  const padL = 62;
-  const padR = 24;
-  const padT = 18;
-  const padB = 48;
+  const W = 520;
+  const H = 210;
+  const padL = 60;
+  const padR = 20;
+  const padT = 16;
+  const padB = 44;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
   const fmtY = (n) =>
     n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : n.toFixed(n < 2 ? 3 : 1);
 
-  // Y-axis: single faint horizontal gridlines + outside ticks
   const yTicks = [0, 0.5, 1.0]
     .map((frac) => {
       const y = padT + plotH - frac * plotH;
@@ -69,12 +94,11 @@ function renderInstrumentChart(chart) {
       return `
         ${gridLine}
         <line x1="${padL - 5}" y1="${y.toFixed(1)}" x2="${padL}" y2="${y.toFixed(1)}" stroke="#8ea4be" stroke-width="1.1" />
-        <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" fill="#8ea4be" font-family="IBM Plex Mono, monospace" font-size="10.5" text-anchor="end">${fmtY(val)}</text>
+        <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" fill="#8ea4be" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="end">${fmtY(val)}</text>
       `;
     })
     .join("");
 
-  // Plot geometry: sharp 0px square bars or crisp solid line (no marker glow)
   let shapes = "";
   if (chart.chart_type === "line" && vals.length > 1) {
     const pts = vals.map((v, i) => {
@@ -82,24 +106,28 @@ function renderInstrumentChart(chart) {
       const y = padT + plotH - (v / maxVal) * plotH;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
-    shapes += `<polyline fill="none" stroke="#38bdf8" stroke-width="2.8" points="${pts.join(" ")}" />`;
+    shapes += `<polyline fill="none" stroke="#38bdf8" stroke-width="2.6" points="${pts.join(" ")}" />`;
     vals.forEach((v, i) => {
       const x = padL + (i / (vals.length - 1)) * plotW;
       const y = padT + plotH - (v / maxVal) * plotH;
-      shapes += `<rect x="${(x - 2.5).toFixed(1)}" y="${(y - 2.5).toFixed(1)}" width="5" height="5" fill="#34d399"><title>${escapeHtml(labels[i])}: ${v}</title></rect>`;
+      const isPeak = i === peakIdx;
+      const sz = isPeak ? 7 : 5;
+      const fill = isPeak ? "#f59e0b" : "#38bdf8";
+      shapes += `<rect x="${(x - sz / 2).toFixed(1)}" y="${(y - sz / 2).toFixed(1)}" width="${sz}" height="${sz}" fill="${fill}"><title>${escapeHtml(labels[i])}: ${v}</title></rect>`;
     });
   } else {
     const slotW = plotW / Math.max(1, vals.length);
-    const barW = Math.max(12, Math.min(46, slotW * 0.58));
+    const barW = Math.max(12, Math.min(44, slotW * 0.58));
     vals.forEach((v, i) => {
       const h = Math.max(2, (v / maxVal) * plotH);
       const x = padL + i * slotW + (slotW - barW) / 2;
       const y = padT + plotH - h;
-      shapes += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="#38bdf8"><title>${escapeHtml(labels[i])}: ${v}</title></rect>`;
+      // Highlight #1 peak bar in Complementary Amber (#F59E0B), others in Cyan (#38BDF8)
+      const fill = i === peakIdx && vals.length > 1 ? "#f59e0b" : "#38bdf8";
+      shapes += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" fill="${fill}"><title>${escapeHtml(labels[i])}: ${v}</title></rect>`;
     });
   }
 
-  // X-axis outside ticks (no vertical gridlines)
   const step = Math.max(1, Math.ceil(labels.length / 7));
   let xTicks = "";
   labels.forEach((lbl, i) => {
@@ -111,17 +139,16 @@ function renderInstrumentChart(chart) {
     const shortLbl = lbl.length > 11 ? lbl.slice(0, 10) + "…" : lbl;
     xTicks += `
       <line x1="${x.toFixed(1)}" y1="${padT + plotH}" x2="${x.toFixed(1)}" y2="${padT + plotH + 5}" stroke="#8ea4be" stroke-width="1.1" />
-      <text x="${x.toFixed(1)}" y="${H - 16}" fill="#8ea4be" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="middle">${escapeHtml(shortLbl)}</text>
+      <text x="${x.toFixed(1)}" y="${H - 14}" fill="#8ea4be" font-family="IBM Plex Mono, monospace" font-size="10" text-anchor="middle">${escapeHtml(shortLbl)}</text>
     `;
   });
 
-  // Hairline mirrored 4-sided box (signature of FYP _axis(mirror=True))
   const mirroredBox = `<rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="none" stroke="#8ea4be" stroke-width="1.1" />`;
 
   return `
     <div class="plot-frame">
-      <div class="plot-title">${escapeHtml(primary.name)} vs. ${escapeHtml(chart.x_label)}</div>
-      <svg viewBox="0 0 ${W} ${H}" width="100%" height="225" role="img">
+      <div class="plot-title">${escapeHtml(primary.name)} vs. ${escapeHtml(chart.x_label)} <span style="color:#f59e0b;">(■ peak)</span></div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="210" role="img">
         ${yTicks}
         ${shapes}
         ${mirroredBox}
@@ -131,67 +158,11 @@ function renderInstrumentChart(chart) {
   `;
 }
 
-/* ========================================================================= */
-/* FYP-STYLE SQUARE MATRIX HEATMAP (xgap=2, ygap=2, Mono Numbers Inside)     */
-/* ========================================================================= */
-function renderAblationMatrix() {
-  const stages = ["Zero-Shot Base", "Stage 1 SFT", "Stage 2 GRPO"];
-  const cols = ["Syntax", "Overall EX", "Hard Join", "NPT F1", "Trap"];
-  const z = [
-    [53.0, 51.0, 5.7, 3.3, 85.0],
-    [91.0, 71.0, 31.4, 45.6, 85.0],
-    [98.0, 92.0, 88.6, 43.3, 85.0],
-  ];
-
-  const W = 540;
-  const H = 230;
-  const padL = 116;
-  const padT = 22;
-  const cellW = 78;
-  const cellH = 52;
-  const gap = 3;
-
-  function cellFill(pct) {
-    // Sequential ramp from deep slate (#132030) to saturated cyan (#0284c7 / #38bdf8)
-    const t = Math.max(0, Math.min(1, pct / 100));
-    const r = Math.round(18 + t * (14 - 18));
-    const g = Math.round(30 + t * (145 - 30));
-    const b = Math.round(46 + t * (212 - 46));
-    return `rgb(${r},${g},${b})`;
-  }
-
-  let rects = "";
-  stages.forEach((stLabel, rIdx) => {
-    const y = padT + rIdx * (cellH + gap);
-    rects += `<text x="${padL - 10}" y="${y + cellH / 2 + 4}" fill="#e8eff8" font-family="IBM Plex Sans, sans-serif" font-size="11.5" text-anchor="end">${escapeHtml(stLabel)}</text>`;
-    cols.forEach((_, cIdx) => {
-      const x = padL + cIdx * (cellW + gap);
-      const val = z[rIdx][cIdx];
-      rects += `
-        <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${cellFill(val)}" stroke="#243447" stroke-width="1" />
-        <text x="${x + cellW / 2}" y="${y + cellH / 2 + 4.5}" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="500" text-anchor="middle">${val.toFixed(1)}%</text>
-      `;
-    });
-  });
-
-  let colLabels = "";
-  cols.forEach((cName, cIdx) => {
-    const x = padL + cIdx * (cellW + gap) + cellW / 2;
-    const y = padT + stages.length * (cellH + gap) + 18;
-    colLabels += `<text x="${x}" y="${y}" fill="#8ea4be" font-family="IBM Plex Mono, monospace" font-size="10.5" text-anchor="middle">${escapeHtml(cName)}</text>`;
-  });
-
-  const el = document.getElementById("ablationMatrixBox");
-  if (el) {
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="230" role="img">${rects}${colLabels}</svg>`;
-  }
-}
-
 function renderDataTable(columns, rows) {
   if (!columns || !columns.length || !rows || !rows.length) return "";
   const head = columns.map((c) => `<th>${escapeHtml(c)}</th>`).join("");
   const body = rows
-    .slice(0, 60)
+    .slice(0, 50)
     .map((r) => `<tr>${r.map((cell) => `<td>${formatCell(cell)}</td>`).join("")}</tr>`)
     .join("");
   return `
@@ -204,73 +175,61 @@ function renderDataTable(columns, rows) {
   `;
 }
 
-/* ========================================================================= */
-/* VIEW 1: ASK VOLVE DATA                                                    */
-/* ========================================================================= */
-function renderSqlResult(panel, modeUsed) {
-  const sec = document.getElementById("sqlResultSection");
-  sec.classList.remove("hidden");
+function renderAblationMatrix() {
+  const stages = ["Zero-Shot Base", "Stage 1 SFT", "Stage 2 GRPO"];
+  const cols = ["Syntax", "Overall EX", "Hard Join", "NPT F1", "Trap"];
+  const z = [
+    [53.0, 51.0, 5.7, 3.3, 85.0],
+    [91.0, 71.0, 31.4, 45.6, 85.0],
+    [98.0, 92.0, 88.6, 43.3, 85.0],
+  ];
 
-  // Update Top 4 Square Metric Tiles
-  const stEl = document.getElementById("sqlTileStatus");
-  stEl.textContent = panel.verified ? "VERIFIED" : "FAILED";
-  stEl.className = `tile-value ${panel.verified ? "emerald" : "alert-txt"}`;
-  document.getElementById("sqlTileDelta").textContent = panel.badge_text;
-  document.getElementById("sqlTileLatency").textContent = `${panel.sql_latency_ms.toFixed(1)} ms`;
-  document.getElementById("sqlTileRows").textContent = String(panel.row_count);
-  document.getElementById("sqlTileCols").textContent = `${(panel.columns || []).length} columns`;
-  document.getElementById("sqlTileSpeed").textContent = `${panel.tokens_per_sec} tok/s`;
-  document.getElementById("sqlTileSource").textContent = modeUsed === "live" ? "live local GGUF" : "recorded preset";
+  const W = 540;
+  const H = 220;
+  const padL = 114;
+  const padT = 18;
+  const cellW = 78;
+  const cellH = 50;
+  const gap = 3;
 
-  const isRefusal = panel.answer_body && panel.answer_body.trim().toUpperCase().startsWith("UNANSWERABLE");
-  let bodyHtml = "";
-
-  if (isRefusal) {
-    bodyHtml = `
-      <div class="refusal-box">
-        <div class="refusal-title">INVARIANT HELD &middot; UNANSWERABLE TRAP REFUSED</div>
-        <div>${escapeHtml(panel.answer_body)}</div>
-      </div>
-    `;
-  } else {
-    const chartHtml = renderInstrumentChart(panel.chart);
-    const tableHtml = renderDataTable(panel.columns, panel.rows);
-    bodyHtml = chartHtml && tableHtml
-      ? `<div class="two-col">${chartHtml}${tableHtml}</div>`
-      : `${chartHtml}${tableHtml}`;
+  function cellFill(pct) {
+    const t = Math.max(0, Math.min(1, pct / 100));
+    const r = Math.round(18 + t * (12 - 18));
+    const g = Math.round(30 + t * (142 - 30));
+    const b = Math.round(46 + t * (210 - 46));
+    return `rgb(${r},${g},${b})`;
   }
 
-  const errHtml = !panel.verified && panel.error
-    ? `<div class="alert-box">Verifier error: ${escapeHtml(panel.error)}</div>`
-    : "";
+  let rects = "";
+  stages.forEach((stLabel, rIdx) => {
+    const y = padT + rIdx * (cellH + gap);
+    rects += `<text x="${padL - 10}" y="${y + cellH / 2 + 4}" fill="#eaf1f9" font-family="IBM Plex Sans, sans-serif" font-size="11.5" text-anchor="end">${escapeHtml(stLabel)}</text>`;
+    cols.forEach((_, cIdx) => {
+      const x = padL + cIdx * (cellW + gap);
+      const val = z[rIdx][cIdx];
+      const stroke = rIdx === 2 && cIdx === 2 ? "#f59e0b" : "#233346";
+      const sw = rIdx === 2 && cIdx === 2 ? "2" : "1";
+      rects += `
+        <rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" fill="${cellFill(val)}" stroke="${stroke}" stroke-width="${sw}" />
+        <text x="${x + cellW / 2}" y="${y + cellH / 2 + 4.5}" fill="#ffffff" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="500" text-anchor="middle">${val.toFixed(1)}%</text>
+      `;
+    });
+  });
 
-  sec.innerHTML = `
-    <div class="square-panel">
-      <div class="panel-heading">Verified execution output</div>
-      ${bodyHtml}
-      ${errHtml}
-      <div class="drawer-stack">
-        ${
-          panel.extracted_sql
-            ? `<details class="sq-drawer" open>
-                 <summary>Executed DuckDB SQL</summary>
-                 <pre class="code-block">${escapeHtml(panel.extracted_sql)}</pre>
-               </details>`
-            : ""
-        }
-        ${
-          panel.think_trace
-            ? `<details class="sq-drawer">
-                 <summary>Reasoning trace (&lt;think&gt;)</summary>
-                 <div class="think-body">${escapeHtml(panel.think_trace)}</div>
-               </details>`
-            : ""
-        }
-      </div>
-    </div>
-  `;
+  let colLabels = "";
+  cols.forEach((cName, cIdx) => {
+    const x = padL + cIdx * (cellW + gap) + cellW / 2;
+    const y = padT + stages.length * (cellH + gap) + 16;
+    colLabels += `<text x="${x}" y="${y}" fill="#8ea4be" font-family="IBM Plex Mono, monospace" font-size="10.5" text-anchor="middle">${escapeHtml(cName)}</text>`;
+  });
+
+  const el = document.getElementById("ablationMatrixBox");
+  if (el) el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="220">${rects}${colLabels}</svg>`;
 }
 
+/* ========================================================================= */
+/* SSE STREAMING HELPER                                                      */
+/* ========================================================================= */
 async function streamLiveRequest(payload, onProgress) {
   const res = await fetch("/api/run-stream", {
     method: "POST",
@@ -311,16 +270,122 @@ async function streamLiveRequest(payload, onProgress) {
   return finalData;
 }
 
-async function runSqlQuery(presetObj = null) {
-  const btn = document.getElementById("runSqlBtn");
-  const errEl = document.getElementById("sqlErrorBanner");
-  const sec = document.getElementById("sqlResultSection");
-  errEl.classList.add("hidden");
-  btn.disabled = true;
+/* ========================================================================= */
+/* VIEW 1: CHATGPT / GEMINI CONVERSATIONAL TURN + 1-CLICK FOLLOW-UPS         */
+/* ========================================================================= */
+function scrollChatBottom() {
+  const sc = document.getElementById("chatScroll");
+  sc.scrollTop = sc.scrollHeight;
+}
 
-  const question = document.getElementById("sqlPromptInput").value.trim();
-  const presetId = presetObj ? presetObj.id : state.selectedSqlPresetId;
-  const isTrap = Boolean(presetObj && presetObj.is_trap) || /15\/9-F-99|ESP_MOTOR/i.test(question);
+function buildAiTurnHtml(panel, modeUsed) {
+  const tagCls = panel.verified ? "ok" : "err";
+  const tagIcon = panel.verified ? "&#10003;" : "&#10007;";
+  const speedStr = modeUsed === "live" ? ` &middot; ${panel.tokens_per_sec} tok/s` : "";
+
+  const isRefusal = panel.answer_body && panel.answer_body.trim().toUpperCase().startsWith("UNANSWERABLE");
+  const chartHtml = !isRefusal ? renderInstrumentChart(panel.chart) : "";
+  const tableHtml = !isRefusal ? renderDataTable(panel.columns, panel.rows) : "";
+  const dataGrid =
+    chartHtml && tableHtml
+      ? `<div class="two-col">${chartHtml}${tableHtml}</div>`
+      : `${chartHtml}${tableHtml}`;
+
+  const refusalDetail = isRefusal
+    ? `<div class="code-block" style="margin-top:0;color:#34d399;">${escapeHtml(panel.answer_body)}</div>`
+    : "";
+
+  const errHtml = !panel.verified && panel.error
+    ? `<div class="alert-box">${escapeHtml(panel.error)}</div>`
+    : "";
+
+  const thinkDrawer = panel.think_trace
+    ? `<details class="sq-drawer">
+         <summary>Thought process (${panel.think_seconds || 2.5}s)</summary>
+         <div class="think-body">${escapeHtml(panel.think_trace)}</div>
+       </details>`
+    : "";
+
+  const sqlDrawer = panel.extracted_sql
+    ? `<details class="sq-drawer">
+         <summary>View executed DuckDB SQL</summary>
+         <pre class="code-block">${escapeHtml(panel.extracted_sql)}</pre>
+       </details>`
+    : "";
+
+  const followups = panel.followups || [];
+  const followupHtml = followups.length
+    ? `<div class="followup-block">
+         <div class="followup-label">&#8627; Suggested follow-up questions</div>
+         <div class="followup-list">
+           ${followups
+             .map(
+               (q) =>
+                 `<button class="followup-btn" data-q="${escapeHtml(q)}">
+                    <span>${escapeHtml(q)}</span>
+                    <span class="followup-arrow">&rarr;</span>
+                  </button>`
+             )
+             .join("")}
+         </div>
+       </div>`
+    : "";
+
+  return `
+    <div class="ai-meta-bar">
+      <div class="ai-role">
+        <img src="${escapeHtml(state.brandLogo)}" alt="AI" class="ai-avatar-img" />
+        <span class="ai-brand-lbl">${escapeHtml(state.brandName)}</span>
+      </div>
+      <span class="status-tag ${tagCls}">${tagIcon} ${escapeHtml(panel.badge_text)}${speedStr}</span>
+    </div>
+    <div class="plain-takeaway">${escapeHtml(panel.plain_summary || "")}</div>
+    ${refusalDetail}
+    ${dataGrid}
+    ${errHtml}
+    <div class="drawer-row">
+      ${thinkDrawer}
+      ${sqlDrawer}
+    </div>
+    ${followupHtml}
+  `;
+}
+
+async function sendChatPrompt(questionText, presetObj = null) {
+  const question = (questionText || "").trim();
+  if (!question || state.busy) return;
+
+  state.busy = true;
+  const inputEl = document.getElementById("sqlPromptInput");
+  const sendBtn = document.getElementById("runSqlBtn");
+  inputEl.value = "";
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Thinking...";
+
+  // Hide welcome screen once first message is sent
+  document.getElementById("chatWelcome").classList.add("hidden");
+  const thread = document.getElementById("chatThread");
+
+  // 1. Append User Bubble
+  const userDiv = document.createElement("div");
+  userDiv.className = "msg-user";
+  userDiv.textContent = question;
+  thread.appendChild(userDiv);
+
+  // 2. Append Assistant Turn Container
+  const aiDiv = document.createElement("div");
+  aiDiv.className = "msg-ai";
+  thread.appendChild(aiDiv);
+  scrollChatBottom();
+
+  // Auto-match preset if question matches a known preset verbatim
+  let matchedPreset = presetObj;
+  if (!matchedPreset) {
+    matchedPreset = state.presets.find((p) => p.task_type === "sql" && p.input.trim() === question) || null;
+  }
+
+  const presetId = matchedPreset ? matchedPreset.id : null;
+  const isTrap = Boolean(matchedPreset && matchedPreset.is_trap) || /15\/9-F-99|ESP_MOTOR/i.test(question);
   const mode = resolveMode(presetId);
 
   const reqBody = {
@@ -336,27 +401,27 @@ async function runSqlQuery(presetObj = null) {
 
   try {
     if (mode === "live") {
-      btn.textContent = "Prefilling schema...";
-      sec.classList.remove("hidden");
-      sec.innerHTML = `
-        <div class="square-panel">
-          <div class="panel-heading">Live Q4_K_M GGUF stream (CPU)</div>
-          <pre id="sqlLiveStreamBox" class="code-block" style="margin-top:0;">Reading Volve schema into CPU KV-cache...</pre>
+      aiDiv.innerHTML = `
+        <div class="ai-meta-bar">
+          <div class="ai-role">
+            <img src="${escapeHtml(state.brandLogo)}" alt="AI" class="ai-avatar-img" />
+            <span class="ai-brand-lbl">${escapeHtml(state.brandName)}</span>
+          </div>
+          <span id="liveStreamTag" class="status-tag" style="color:#f59e0b;border-color:#f59e0b;">Thinking on CPU...</span>
         </div>
+        <pre id="activeStreamPre" class="code-block" style="margin-top:0;">Reading Volve schema into CPU KV-cache...</pre>
       `;
-      const streamBox = document.getElementById("sqlLiveStreamBox");
-      document.getElementById("sqlTileStatus").textContent = "THINKING";
-      document.getElementById("sqlTileStatus").className = "tile-value cyan-txt";
+      const preEl = aiDiv.querySelector("#activeStreamPre");
+      const tagEl = aiDiv.querySelector("#liveStreamTag");
 
       const data = await streamLiveRequest(reqBody, (txt, toks, elapsed) => {
         const tps = elapsed > 0 ? (toks / elapsed).toFixed(1) : "—";
-        btn.textContent = `Streaming (${toks} tok · ${elapsed}s)`;
-        document.getElementById("sqlTileSpeed").textContent = `${tps} tok/s`;
-        if (streamBox) streamBox.textContent = txt;
+        if (tagEl) tagEl.textContent = `Streaming · ${toks} tok (${tps} tok/s)`;
+        if (preEl) preEl.textContent = txt;
+        scrollChatBottom();
       });
-      renderSqlResult(data.grpo, data.mode);
+      aiDiv.innerHTML = buildAiTurnHtml(data.grpo, data.mode);
     } else {
-      btn.textContent = "Verifying...";
       const res = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -364,19 +429,27 @@ async function runSqlQuery(presetObj = null) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Query failed");
-      renderSqlResult(data.grpo, data.mode);
+      aiDiv.innerHTML = buildAiTurnHtml(data.grpo, data.mode);
     }
+
+    // Wire 1-click follow-up buttons inside this assistant turn!
+    aiDiv.querySelectorAll(".followup-btn").forEach((fBtn) => {
+      fBtn.addEventListener("click", () => {
+        sendChatPrompt(fBtn.dataset.q, null);
+      });
+    });
+    scrollChatBottom();
   } catch (err) {
-    errEl.textContent = err.message;
-    errEl.classList.remove("hidden");
+    aiDiv.innerHTML = `<div class="alert-box">Error: ${escapeHtml(err.message)}</div>`;
   } finally {
-    btn.disabled = false;
-    btn.textContent = "Run & verify";
+    state.busy = false;
+    sendBtn.disabled = false;
+    sendBtn.textContent = "Send →";
   }
 }
 
 /* ========================================================================= */
-/* VIEW 2: RIG REPORT ANALYZER                                               */
+/* VIEW 2: RIG REPORT PARSER                                                 */
 /* ========================================================================= */
 function renderNptResult(panel) {
   const sec = document.getElementById("nptResultSection");
@@ -388,7 +461,7 @@ function renderNptResult(panel) {
 
   if (!parsed) {
     sec.innerHTML = `
-      <div class="panel-heading">Structured NPT extraction</div>
+      <div class="panel-heading">Extraction output</div>
       <div class="alert-box">${escapeHtml(panel.error || "Schema validation failed.")}</div>
       <pre class="code-block">${escapeHtml(panel.raw_completion)}</pre>
     `;
@@ -399,8 +472,7 @@ function renderNptResult(panel) {
   document.getElementById("nptTileDate").textContent = parsed.event_date;
   const hrsEl = document.getElementById("nptTileHours");
   hrsEl.textContent = `${Number(parsed.total_npt_hours).toFixed(1)} h`;
-  hrsEl.className = `tile-value ${parsed.has_npt ? "cyan-txt" : "emerald"}`;
-  document.getElementById("nptTileFlag").textContent = parsed.has_npt ? "downtime detected" : "normal operations";
+  hrsEl.className = `tile-value ${parsed.has_npt ? "amber-txt" : "emerald"}`;
 
   const cards = (parsed.events || [])
     .map((ev) => {
@@ -408,7 +480,7 @@ function renderNptResult(panel) {
       return `
         <div class="incident-sq ${isNorm ? "normal" : ""}">
           <div class="incident-top">
-            <span class="incident-cat">${escapeHtml(ev.category)}</span>
+            <span class="incident-cat">${escapeHtml(ev.category.replace(/_/g, " "))}</span>
             <span>${Number(ev.npt_hours).toFixed(2)} h</span>
           </div>
           <p class="incident-desc">${escapeHtml(ev.root_cause)}</p>
@@ -417,11 +489,30 @@ function renderNptResult(panel) {
     })
     .join("");
 
+  const followups = panel.followups || [];
+  const followupHtml = followups.length
+    ? `<div class="followup-block" style="margin-top:0.85rem;">
+         <div class="followup-label">&#8627; Explore this wellbore in Chat</div>
+         <div class="followup-list">
+           ${followups
+             .map(
+               (q) =>
+                 `<button class="followup-btn npt-jump-chat" data-q="${escapeHtml(q)}">
+                    <span>${escapeHtml(q)}</span>
+                    <span class="followup-arrow">&rarr;</span>
+                  </button>`
+             )
+             .join("")}
+         </div>
+       </div>`
+    : "";
+
   sec.innerHTML = `
-    <div class="panel-heading">Extracted NPT incidents</div>
+    <div class="panel-heading">Extracted downtime incidents</div>
+    <div class="plain-takeaway" style="margin-bottom:0.85rem;">${escapeHtml(panel.plain_summary || "")}</div>
     <div class="incident-grid">${cards}</div>
     ${renderInstrumentChart(panel.chart)}
-    <div class="drawer-stack">
+    <div class="drawer-row" style="margin-top:0.75rem;">
       <details class="sq-drawer">
         <summary>Validated Pydantic JSON</summary>
         <pre class="code-block">${escapeHtml(JSON.stringify(parsed, null, 2))}</pre>
@@ -429,13 +520,21 @@ function renderNptResult(panel) {
       ${
         panel.think_trace
           ? `<details class="sq-drawer">
-               <summary>Reasoning trace (&lt;think&gt;)</summary>
+               <summary>Thought process</summary>
                <div class="think-body">${escapeHtml(panel.think_trace)}</div>
              </details>`
           : ""
       }
     </div>
+    ${followupHtml}
   `;
+
+  sec.querySelectorAll(".npt-jump-chat").forEach((b) => {
+    b.addEventListener("click", () => {
+      switchTab("chat-view");
+      sendChatPrompt(b.dataset.q, null);
+    });
+  });
 }
 
 async function runNptExtraction(presetId = null) {
@@ -443,7 +542,6 @@ async function runNptExtraction(presetId = null) {
   const errEl = document.getElementById("nptErrorBanner");
   errEl.classList.add("hidden");
   btn.disabled = true;
-  btn.textContent = "Extracting...";
 
   const ddrText = document.getElementById("nptPromptInput").value.trim();
   const mode = resolveMode(presetId);
@@ -461,10 +559,10 @@ async function runNptExtraction(presetId = null) {
   try {
     if (mode === "live") {
       const sec = document.getElementById("nptResultSection");
-      btn.textContent = "Prefilling DDR...";
+      btn.textContent = "Streaming...";
       sec.innerHTML = `
-        <div class="panel-heading">Live Q4_K_M GGUF stream (CPU)</div>
-        <pre id="nptLiveStreamBox" class="code-block" style="margin-top:0;">Analyzing hourly rig report on CPU...</pre>
+        <div class="panel-heading">Live Q4_K_M GGUF stream</div>
+        <pre id="nptLiveStreamBox" class="code-block" style="margin-top:0;">Parsing hourly rig comments...</pre>
       `;
       const streamBox = document.getElementById("nptLiveStreamBox");
       const data = await streamLiveRequest(reqBody, (txt, toks, elapsed) => {
@@ -473,6 +571,7 @@ async function runNptExtraction(presetId = null) {
       });
       renderNptResult(data.grpo);
     } else {
+      btn.textContent = "Extracting...";
       const res = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -487,12 +586,12 @@ async function runNptExtraction(presetId = null) {
     errEl.classList.remove("hidden");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Extract NPT events";
+    btn.textContent = "Extract downtime";
   }
 }
 
 /* ========================================================================= */
-/* VIEW 3: FAILURE-MODE ABLATION                                             */
+/* VIEW 3: BEFORE VS. AFTER FAILURE INSPECTOR                                */
 /* ========================================================================= */
 function renderCompareSquare(panel, label) {
   if (!panel) return "";
@@ -514,7 +613,7 @@ async function loadComparisonScenario(preset) {
   document.querySelectorAll("#compareChips .preset-sq").forEach((b) => {
     b.classList.toggle("active", b.dataset.id === preset.id);
   });
-  document.getElementById("comparePromptBox").innerHTML = `<strong>Prompt:</strong> ${escapeHtml(preset.input.slice(0, 320))}${preset.input.length > 320 ? "…" : ""}`;
+  document.getElementById("comparePromptBox").innerHTML = `<strong>Test prompt:</strong> ${escapeHtml(preset.input.slice(0, 280))}${preset.input.length > 280 ? "…" : ""}`;
 
   const res = await fetch("/api/run", {
     method: "POST",
@@ -530,13 +629,13 @@ async function loadComparisonScenario(preset) {
   });
   const data = await res.json();
   if (res.ok) {
-    document.getElementById("compareBaseCard").innerHTML = renderCompareSquare(data.base, "Anchor: Zero-Shot Base");
-    document.getElementById("compareGrpoCard").innerHTML = renderCompareSquare(data.grpo, "Proposed: Stage 2 GRPO");
+    document.getElementById("compareBaseCard").innerHTML = renderCompareSquare(data.base, "Zero-Shot Base");
+    document.getElementById("compareGrpoCard").innerHTML = renderCompareSquare(data.grpo, "Stage 2 GRPO");
   }
 }
 
 /* ========================================================================= */
-/* NAVIGATION & BOOTSTRAP                                                    */
+/* ROUTING & INITIALIZATION                                                  */
 /* ========================================================================= */
 function switchTab(tabId) {
   document.querySelectorAll(".tab-panel").forEach((el) => {
@@ -548,14 +647,30 @@ function switchTab(tabId) {
 }
 
 async function initApp() {
+  applyBrandIdentity(state.brandName, state.brandLogo);
   renderAblationMatrix();
 
   document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
+  document.getElementById("newChatBtn").addEventListener("click", () => {
+    switchTab("chat-view");
+    document.getElementById("chatThread").innerHTML = "";
+    document.getElementById("chatWelcome").classList.remove("hidden");
+    document.getElementById("sqlPromptInput").focus();
+  });
+
   document.getElementById("settingsBtn").addEventListener("click", () => {
     document.getElementById("settingsDrawer").classList.toggle("hidden");
+  });
+
+  // Wire Logo & Name Picker Cards
+  document.querySelectorAll(".logo-card").forEach((card) => {
+    card.addEventListener("click", () => applyBrandIdentity(state.brandName, card.dataset.logo));
+  });
+  document.querySelectorAll(".name-card").forEach((card) => {
+    card.addEventListener("click", () => applyBrandIdentity(card.dataset.name, state.brandLogo));
   });
 
   const [statusRes, presetsRes, ddrRes] = await Promise.all([
@@ -568,16 +683,15 @@ async function initApp() {
   state.liveOnline = Boolean(status.live_llm_online);
   const badge = document.getElementById("engineBadge");
   if (state.liveOnline) {
-    badge.textContent = "● Live GGUF up";
+    badge.textContent = "● Live GGUF online";
     badge.classList.add("live");
   } else {
-    badge.textContent = "○ Recorded mode";
+    badge.textContent = "○ Preset preview";
   }
 
   if (status.db_ready) {
     document.getElementById("dbRailCaption").innerHTML =
-      `${status.tables.daily_production.toLocaleString()} prod rows &middot; 7 wells<br>` +
-      `${status.tables.drilling_activities.toLocaleString()} DDR logs &middot; ${status.tables.npt_events.toLocaleString()} NPT`;
+      `${status.tables.daily_production.toLocaleString()} prod &middot; ${status.tables.drilling_activities.toLocaleString()} DDR &middot; ${status.tables.npt_events.toLocaleString()} NPT`;
     document.getElementById("schemaDdlBox").textContent = status.schema_ddl;
     document.getElementById("baseUrlInput").value = status.defaults.base_url;
     document.getElementById("grpoModelInput").value = status.defaults.grpo_model;
@@ -586,25 +700,32 @@ async function initApp() {
   const presetsData = await presetsRes.json();
   state.presets = presetsData.presets || [];
 
-  const sqlChipsEl = document.getElementById("sqlPresetChips");
+  // Populate 4 Starter Cards on Chat Welcome Screen
+  const starterEl = document.getElementById("starterGrid");
+  const starterLabels = [
+    { kicker: "Multi-Table Join", friendly: "Which oil wells had the highest water cut in 2015 after drilling delays?" },
+    { kicker: "Field Overview", friendly: "Compare lifetime oil produced vs. total rig breakdown hours across all wells" },
+    { kicker: "Monthly Trend", friendly: "Show 2014 monthly water cut and gas-oil ratio for wellbore 15/9-F-12" },
+    { kicker: "Safety Guard Test", friendly: "Ask about a fake well (15/9-F-99) to test hallucination refusal" },
+  ];
   const sqlPresets = state.presets.filter((p) => p.task_type === "sql");
-  sqlPresets.forEach((p) => {
-    const b = document.createElement("button");
-    b.className = "preset-sq";
-    b.dataset.id = p.id;
-    b.textContent = p.title;
-    b.addEventListener("click", () => {
-      state.selectedSqlPresetId = p.id;
-      document.querySelectorAll("#sqlPresetChips .preset-sq").forEach((x) => x.classList.toggle("active", x.dataset.id === p.id));
-      document.getElementById("sqlPromptInput").value = p.input;
-      runSqlQuery(p);
-    });
-    sqlChipsEl.appendChild(b);
+  sqlPresets.forEach((p, idx) => {
+    const meta = starterLabels[idx] || { kicker: "Volve Query", friendly: p.title };
+    const btn = document.createElement("button");
+    btn.className = "starter-card";
+    btn.innerHTML = `
+      <div class="starter-kicker">${escapeHtml(meta.kicker)}</div>
+      <div class="starter-title">${escapeHtml(meta.friendly)}</div>
+    `;
+    btn.addEventListener("click", () => sendChatPrompt(p.input, p));
+    starterEl.appendChild(btn);
   });
 
+  // Populate View 2 DDR Parser
   const ddrPreset = state.presets.find((p) => p.task_type === "npt_json");
   if (ddrPreset) {
     document.getElementById("nptPromptInput").value = ddrPreset.input;
+    runNptExtraction(ddrPreset.id);
   }
 
   if (ddrRes.ok) {
@@ -627,6 +748,7 @@ async function initApp() {
     });
   }
 
+  // Populate View 3 Before-vs-After chips
   const cmpChipsEl = document.getElementById("compareChips");
   state.presets.forEach((p) => {
     const b = document.createElement("button");
@@ -636,29 +758,23 @@ async function initApp() {
     b.addEventListener("click", () => loadComparisonScenario(p));
     cmpChipsEl.appendChild(b);
   });
+  if (state.presets.length > 0) loadComparisonScenario(state.presets[0]);
 
-  document.getElementById("sqlPromptInput").addEventListener("input", () => {
-    state.selectedSqlPresetId = null;
-    document.querySelectorAll("#sqlPresetChips .preset-sq").forEach((x) => x.classList.remove("active"));
+  // Chat composer Enter-to-send + button click
+  const promptInput = document.getElementById("sqlPromptInput");
+  promptInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendChatPrompt(promptInput.value, null);
+    }
   });
-  document.getElementById("runSqlBtn").addEventListener("click", () => runSqlQuery(null));
+  document.getElementById("runSqlBtn").addEventListener("click", () => {
+    sendChatPrompt(promptInput.value, null);
+  });
   document.getElementById("runNptBtn").addEventListener("click", () => {
     const isPreset = document.getElementById("ddrSampleSelect").value === "preset";
     runNptExtraction(isPreset && ddrPreset ? ddrPreset.id : null);
   });
-
-  if (sqlPresets.length > 0) {
-    state.selectedSqlPresetId = sqlPresets[0].id;
-    document.querySelector("#sqlPresetChips .preset-sq")?.classList.add("active");
-    document.getElementById("sqlPromptInput").value = sqlPresets[0].input;
-    await runSqlQuery(sqlPresets[0]);
-  }
-  if (ddrPreset) {
-    runNptExtraction(ddrPreset.id);
-  }
-  if (state.presets.length > 0) {
-    loadComparisonScenario(state.presets[0]);
-  }
 }
 
 window.addEventListener("DOMContentLoaded", initApp);
