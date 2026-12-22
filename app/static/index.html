@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rig Downtime Detective — Volve Field AI</title>
-  <link id="dynamicFavicon" rel="icon" href="/static/logos/logo-1.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/static/styles.css?v=4" />
+  <title>RIGSIGHT — Rig Downtime Detective</title>
+  <link rel="icon" href="/static/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css?v=5" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Left Architectural Square Sidebar -->
     <aside class="nav-rail">
       <div class="rail-brand">
-        <img id="brandLogoImg" src="/static/logos/logo-1.svg" alt="Brand Logo" class="brand-logo" />
+        <img src="/static/logo.svg" alt="RIGSIGHT Logo" class="brand-logo" />
         <div>
-          <div id="brandNameText" class="brand-name">RIGSIGHT</div>
+          <div class="brand-name">RIGSIGHT</div>
           <div class="brand-kicker">Rig Downtime Detective</div>
         </div>
       </div>
@@ -28,9 +28,8 @@
       </div>
 
       <div class="nav-group">
-        <div class="nav-group-label">Evaluation &amp; Brand</div>
+        <div class="nav-group-label">Evaluation</div>
         <button class="nav-item" data-tab="bench-view">SFT vs. GRPO results</button>
-        <button class="nav-item" data-tab="brand-view">Pick name &amp; logo (4)</button>
       </div>
 
       <div class="rail-spacer"></div>
@@ -75,8 +74,8 @@
         <div id="chatScroll" class="chat-scroll">
           <!-- Empty-State Welcome Hero (Hidden once conversation starts) -->
           <div id="chatWelcome" class="chat-welcome">
-            <img id="welcomeLogoImg" src="/static/logos/logo-1.svg" alt="Logo" class="welcome-logo" />
-            <h1 id="welcomeTitle">Ask anything about Equinor's Volve field</h1>
+            <img src="/static/logo.svg" alt="RIGSIGHT" class="welcome-logo" />
+            <h1>Ask RIGSIGHT about Equinor's Volve field</h1>
             <p class="minimal-sub">Plain-English questions verified live against real North Sea production &amp; drilling data.</p>
 
             <div class="starter-grid" id="starterGrid"></div>
@@ -250,90 +249,11 @@
       </main>
 
       <!-- ================================================================= -->
-      <!-- VIEW 4: INTERACTIVE BRAND NAME, COLOR THEORY & 4-LOGO PICKER      -->
+      <!-- END OF VIEWS                                                      -->
       <!-- ================================================================= -->
-      <main id="brand-view" class="tab-panel block-container hidden">
-        <header class="page-header">
-          <h1>Brand identity &amp; color theory</h1>
-          <p class="page-caption">Click any logo or name below to preview it live across the dashboard.</p>
-        </header>
-
-        <section class="square-panel">
-          <div class="panel-heading">1. Choose minimalist logo (4 geometric options)</div>
-          <div class="logo-picker-grid" id="logoPickerGrid">
-            <button class="logo-card active" data-logo="/static/logos/logo-1.svg">
-              <img src="/static/logos/logo-1.svg" alt="Logo 1" />
-              <div class="logo-card-title">01 &middot; Derrick Monolith</div>
-              <div class="logo-card-sub">A-frame rig tower + amber rotary core</div>
-            </button>
-            <button class="logo-card" data-logo="/static/logos/logo-2.svg">
-              <img src="/static/logos/logo-2.svg" alt="Logo 2" />
-              <div class="logo-card-title">02 &middot; Strata &amp; Wellbore</div>
-              <div class="logo-card-sub">3 rock layers pierced to amber reservoir</div>
-            </button>
-            <button class="logo-card" data-logo="/static/logos/logo-3.svg">
-              <img src="/static/logos/logo-3.svg" alt="Logo 3" />
-              <div class="logo-card-title">03 &middot; Telemetry Step-Pulse</div>
-              <div class="logo-card-sub">Square downtime step-wave + trigger node</div>
-            </button>
-            <button class="logo-card" data-logo="/static/logos/logo-4.svg">
-              <img src="/static/logos/logo-4.svg" alt="Logo 4" />
-              <div class="logo-card-title">04 &middot; Bauhaus Dual-Square</div>
-              <div class="logo-card-sub">Interlocking cyan frame &amp; amber core</div>
-            </button>
-          </div>
-        </section>
-
-        <section class="square-panel">
-          <div class="panel-heading">2. Choose dashboard name</div>
-          <div class="name-picker-grid" id="namePickerGrid">
-            <button class="name-card active" data-name="RIGSIGHT">
-              <div class="name-title">RIGSIGHT</div>
-              <div class="name-sub">Clean 2-syllable product brand — drilling + instant analytical clarity.</div>
-            </button>
-            <button class="name-card" data-name="VOLVE // PULSE">
-              <div class="name-title">VOLVE // PULSE</div>
-              <div class="name-sub">Industrial telemetry aesthetic tied directly to Equinor's Volve field.</div>
-            </button>
-            <button class="name-card" data-name="DERRICK">
-              <div class="name-title">DERRICK</div>
-              <div class="name-sub">Iconic offshore rig tower + sharp single-word detective persona.</div>
-            </button>
-            <button class="name-card" data-name="STRATA">
-              <div class="name-title">STRATA</div>
-              <div class="name-sub">Subsurface rock layers + structured SQL data layers.</div>
-            </button>
-            <button class="name-card" data-name="BOREAL">
-              <div class="name-title">BOREAL</div>
-              <div class="name-sub">Northern / North Sea heritage — calm, modern technical instrument.</div>
-            </button>
-          </div>
-        </section>
-
-        <section class="square-panel">
-          <div class="panel-heading">3. 60–30–10 Complementary Color Theory</div>
-          <div class="swatch-grid">
-            <div class="swatch-tile">
-              <div class="swatch-bar" style="background:#0F1722;border:1px solid #243447;"></div>
-              <div class="swatch-code">60% &middot; #090E15 / #0F1722</div>
-              <div class="swatch-desc">Deep Offshore Slate — low-fatigue dark canvas.</div>
-            </div>
-            <div class="swatch-tile">
-              <div class="swatch-bar" style="background:#38BDF8;"></div>
-              <div class="swatch-code">30% &middot; #38BDF8 (Hue 199&deg;)</div>
-              <div class="swatch-desc">Cyan-Blue — primary structure, SQL &amp; data series.</div>
-            </div>
-            <div class="swatch-tile">
-              <div class="swatch-bar" style="background:#F59E0B;"></div>
-              <div class="swatch-code">10% &middot; #F59E0B (Hue 38&deg;)</div>
-              <div class="swatch-desc">Signal Amber (True 180&deg; Complement) — peak bars, follow-up prompts &amp; NPT callouts.</div>
-            </div>
-          </div>
-        </section>
-      </main>
     </div>
   </div>
 
-  <script src="/static/app.js?v=4"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

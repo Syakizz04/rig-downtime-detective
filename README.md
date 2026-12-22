@@ -1,4 +1,4 @@
-# Rig Downtime Detective (Volve Field SFT + GRPO)
+# <img src="app/static/logo.svg" width="32" height="32" align="top" alt="RIGSIGHT" /> RIGSIGHT — Rig Downtime Detective (Volve Field SFT + GRPO)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Syakizz04/rig-downtime-detective/blob/main/notebooks/colab_runner.ipynb)
 

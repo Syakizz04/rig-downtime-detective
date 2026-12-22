@@ -88,12 +88,12 @@ def test_offline_demo_fastapi_endpoints_and_side_by_side_presets() -> None:
 
     index_resp = client.get("/")
     assert index_resp.status_code == 200
+    assert "RIGSIGHT" in index_resp.text
     assert "Rig Downtime Detective" in index_resp.text
 
-    for logo_idx in range(1, 5):
-        logo_resp = client.get(f"/static/logos/logo-{logo_idx}.svg")
-        assert logo_resp.status_code == 200
-        assert "<svg" in logo_resp.text
+    logo_resp = client.get("/static/logo.svg")
+    assert logo_resp.status_code == 200
+    assert "<svg" in logo_resp.text
 
     status_resp = client.get("/api/status")
     assert status_resp.status_code == 200

@@ -1,11 +1,12 @@
 /* Conversational Chat + Complementary Blue/Amber Charts + 1-Click Follow-Ups */
 
+const BRAND_NAME = "RIGSIGHT";
+const BRAND_LOGO = "/static/logo.svg";
+
 const state = {
   liveOnline: false,
   presets: [],
   ddrSamples: [],
-  brandName: localStorage.getItem("volve_brand_name") || "RIGSIGHT",
-  brandLogo: localStorage.getItem("volve_brand_logo") || "/static/logos/logo-1.svg",
   busy: false,
 };
 
@@ -33,31 +34,6 @@ function resolveMode(presetId) {
   if (sel === "showcase") return "showcase";
   if (presetId) return "showcase";
   return state.liveOnline ? "live" : "showcase";
-}
-
-function applyBrandIdentity(name, logoUrl) {
-  state.brandName = name;
-  state.brandLogo = logoUrl;
-  localStorage.setItem("volve_brand_name", name);
-  localStorage.setItem("volve_brand_logo", logoUrl);
-
-  document.getElementById("brandNameText").textContent = name;
-  document.getElementById("brandLogoImg").src = logoUrl;
-  document.getElementById("welcomeLogoImg").src = logoUrl;
-  document.getElementById("dynamicFavicon").href = logoUrl;
-  document.querySelectorAll(".ai-avatar-img").forEach((img) => {
-    img.src = logoUrl;
-  });
-  document.querySelectorAll(".ai-brand-lbl").forEach((el) => {
-    el.textContent = name;
-  });
-
-  document.querySelectorAll(".logo-card").forEach((c) => {
-    c.classList.toggle("active", c.dataset.logo === logoUrl);
-  });
-  document.querySelectorAll(".name-card").forEach((c) => {
-    c.classList.toggle("active", c.dataset.name === name);
-  });
 }
 
 /* ========================================================================= */
@@ -334,8 +310,8 @@ function buildAiTurnHtml(panel, modeUsed) {
   return `
     <div class="ai-meta-bar">
       <div class="ai-role">
-        <img src="${escapeHtml(state.brandLogo)}" alt="AI" class="ai-avatar-img" />
-        <span class="ai-brand-lbl">${escapeHtml(state.brandName)}</span>
+        <img src="${BRAND_LOGO}" alt="RIGSIGHT" class="ai-avatar-img" />
+        <span>${BRAND_NAME}</span>
       </div>
       <span class="status-tag ${tagCls}">${tagIcon} ${escapeHtml(panel.badge_text)}${speedStr}</span>
     </div>
@@ -647,7 +623,8 @@ function switchTab(tabId) {
 }
 
 async function initApp() {
-  applyBrandIdentity(state.brandName, state.brandLogo);
+  localStorage.removeItem("volve_brand_name");
+  localStorage.removeItem("volve_brand_logo");
   renderAblationMatrix();
 
   document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -663,14 +640,6 @@ async function initApp() {
 
   document.getElementById("settingsBtn").addEventListener("click", () => {
     document.getElementById("settingsDrawer").classList.toggle("hidden");
-  });
-
-  // Wire Logo & Name Picker Cards
-  document.querySelectorAll(".logo-card").forEach((card) => {
-    card.addEventListener("click", () => applyBrandIdentity(state.brandName, card.dataset.logo));
-  });
-  document.querySelectorAll(".name-card").forEach((card) => {
-    card.addEventListener("click", () => applyBrandIdentity(card.dataset.name, state.brandLogo));
   });
 
   const [statusRes, presetsRes, ddrRes] = await Promise.all([
