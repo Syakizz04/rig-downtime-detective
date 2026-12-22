@@ -380,8 +380,8 @@ async function sendChatPrompt(questionText, presetObj = null) {
       aiDiv.innerHTML = `
         <div class="ai-meta-bar">
           <div class="ai-role">
-            <img src="${escapeHtml(state.brandLogo)}" alt="AI" class="ai-avatar-img" />
-            <span class="ai-brand-lbl">${escapeHtml(state.brandName)}</span>
+            <img src="${BRAND_LOGO}" alt="RIGSIGHT" class="ai-avatar-img" />
+            <span>${BRAND_NAME}</span>
           </div>
           <span id="liveStreamTag" class="status-tag" style="color:#f59e0b;border-color:#f59e0b;">Thinking on CPU...</span>
         </div>
