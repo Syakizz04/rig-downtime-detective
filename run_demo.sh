@@ -38,6 +38,7 @@ echo "[1/2] Starting offline llama.cpp server (Q4_K_M GGUF) on http://127.0.0.1:
   --host 127.0.0.1 \
   --port 8081 \
   --ctx-size 4096 \
+  --parallel 1 \
   --threads 4 \
   --threads-batch 8 \
   --cache-reuse 64 \

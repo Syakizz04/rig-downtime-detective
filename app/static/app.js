@@ -271,51 +271,105 @@ function renderSqlResult(panel, modeUsed) {
   `;
 }
 
+async function streamLiveRequest(payload, onProgress) {
+  const res = await fetch("/api/run-stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errTxt = await res.text();
+    throw new Error(errTxt || "Live GGUF stream failed");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let streamedText = "";
+  let finalData = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() || "";
+    for (const part of parts) {
+      const line = part.trim();
+      if (!line.startsWith("data:")) continue;
+      const evt = JSON.parse(line.slice(5).trim());
+      if (evt.type === "delta") {
+        streamedText += evt.text;
+        onProgress(streamedText, evt.tokens, evt.elapsed);
+      } else if (evt.type === "final") {
+        finalData = evt;
+      } else if (evt.type === "error") {
+        throw new Error(evt.detail || "Local GGUF inference error");
+      }
+    }
+  }
+  if (!finalData) throw new Error("Stream ended without final verification payload.");
+  return finalData;
+}
+
 async function runSqlQuery(presetObj = null) {
   const btn = document.getElementById("runSqlBtn");
   const errEl = document.getElementById("sqlErrorBanner");
+  const sec = document.getElementById("sqlResultSection");
   errEl.classList.add("hidden");
   btn.disabled = true;
-  btn.textContent = "Verifying...";
 
   const question = document.getElementById("sqlPromptInput").value.trim();
   const presetId = presetObj ? presetObj.id : state.selectedSqlPresetId;
   const isTrap = Boolean(presetObj && presetObj.is_trap) || /15\/9-F-99|ESP_MOTOR/i.test(question);
   const mode = resolveMode(presetId);
 
-  let tickTimer = null;
-  if (mode === "live") {
-    let sec = 0;
-    btn.textContent = "Running GGUF (0s)...";
-    tickTimer = setInterval(() => {
-      sec += 1;
-      btn.textContent = `Running GGUF (${sec}s)...`;
-    }, 1000);
-  }
+  const reqBody = {
+    task_type: "sql",
+    user_input: question,
+    is_trap: isTrap,
+    compare_base: false,
+    inference_mode: mode,
+    preset_id: presetId,
+    base_url: document.getElementById("baseUrlInput").value,
+    grpo_model: document.getElementById("grpoModelInput").value,
+  };
 
   try {
-    const res = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        task_type: "sql",
-        user_input: question,
-        is_trap: isTrap,
-        compare_base: false,
-        inference_mode: mode,
-        preset_id: presetId,
-        base_url: document.getElementById("baseUrlInput").value,
-        grpo_model: document.getElementById("grpoModelInput").value,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Query failed");
-    renderSqlResult(data.grpo, data.mode);
+    if (mode === "live") {
+      btn.textContent = "Prefilling schema...";
+      sec.classList.remove("hidden");
+      sec.innerHTML = `
+        <div class="square-panel">
+          <div class="panel-heading">Live Q4_K_M GGUF stream (CPU)</div>
+          <pre id="sqlLiveStreamBox" class="code-block" style="margin-top:0;">Reading Volve schema into CPU KV-cache...</pre>
+        </div>
+      `;
+      const streamBox = document.getElementById("sqlLiveStreamBox");
+      document.getElementById("sqlTileStatus").textContent = "THINKING";
+      document.getElementById("sqlTileStatus").className = "tile-value cyan-txt";
+
+      const data = await streamLiveRequest(reqBody, (txt, toks, elapsed) => {
+        const tps = elapsed > 0 ? (toks / elapsed).toFixed(1) : "—";
+        btn.textContent = `Streaming (${toks} tok · ${elapsed}s)`;
+        document.getElementById("sqlTileSpeed").textContent = `${tps} tok/s`;
+        if (streamBox) streamBox.textContent = txt;
+      });
+      renderSqlResult(data.grpo, data.mode);
+    } else {
+      btn.textContent = "Verifying...";
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Query failed");
+      renderSqlResult(data.grpo, data.mode);
+    }
   } catch (err) {
     errEl.textContent = err.message;
     errEl.classList.remove("hidden");
   } finally {
-    if (tickTimer) clearInterval(tickTimer);
     btn.disabled = false;
     btn.textContent = "Run & verify";
   }
@@ -393,40 +447,45 @@ async function runNptExtraction(presetId = null) {
 
   const ddrText = document.getElementById("nptPromptInput").value.trim();
   const mode = resolveMode(presetId);
-
-  let tickTimer = null;
-  if (mode === "live") {
-    let sec = 0;
-    btn.textContent = "Extracting on CPU (0s)...";
-    tickTimer = setInterval(() => {
-      sec += 1;
-      btn.textContent = `Extracting on CPU (${sec}s)...`;
-    }, 1000);
-  }
+  const reqBody = {
+    task_type: "npt_json",
+    user_input: ddrText,
+    is_trap: false,
+    compare_base: false,
+    inference_mode: mode,
+    preset_id: presetId,
+    base_url: document.getElementById("baseUrlInput").value,
+    grpo_model: document.getElementById("grpoModelInput").value,
+  };
 
   try {
-    const res = await fetch("/api/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        task_type: "npt_json",
-        user_input: ddrText,
-        is_trap: false,
-        compare_base: false,
-        inference_mode: mode,
-        preset_id: presetId,
-        base_url: document.getElementById("baseUrlInput").value,
-        grpo_model: document.getElementById("grpoModelInput").value,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Extraction failed");
-    renderNptResult(data.grpo);
+    if (mode === "live") {
+      const sec = document.getElementById("nptResultSection");
+      btn.textContent = "Prefilling DDR...";
+      sec.innerHTML = `
+        <div class="panel-heading">Live Q4_K_M GGUF stream (CPU)</div>
+        <pre id="nptLiveStreamBox" class="code-block" style="margin-top:0;">Analyzing hourly rig report on CPU...</pre>
+      `;
+      const streamBox = document.getElementById("nptLiveStreamBox");
+      const data = await streamLiveRequest(reqBody, (txt, toks, elapsed) => {
+        btn.textContent = `Streaming (${toks} tok · ${elapsed}s)`;
+        if (streamBox) streamBox.textContent = txt;
+      });
+      renderNptResult(data.grpo);
+    } else {
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(reqBody),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Extraction failed");
+      renderNptResult(data.grpo);
+    }
   } catch (err) {
     errEl.textContent = err.message;
     errEl.classList.remove("hidden");
   } finally {
-    if (tickTimer) clearInterval(tickTimer);
     btn.disabled = false;
     btn.textContent = "Extract NPT events";
   }

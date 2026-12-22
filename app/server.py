@@ -19,8 +19,8 @@ from typing import Any, Literal
 
 import duckdb
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAI
 from pydantic import BaseModel, Field
@@ -56,6 +56,15 @@ app = FastAPI(
 )
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+
+@app.middleware("http")
+async def disable_static_cache(request: Request, call_next: Any) -> Any:
+    """Prevent browser from serving stale cached JS/CSS after UI updates."""
+    response = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
 # =============================================================================
@@ -685,6 +694,96 @@ def execute_direct_sql(req: DirectSQLRequest) -> dict[str, Any]:
         "rows": safe_rows,
         "chart": _detect_chart_spec(res.columns, safe_rows),
     }
+
+
+@app.post("/api/run-stream")
+def run_detective_stream(req: RunInferenceRequest) -> StreamingResponse:
+    """Stream live local GGUF tokens via SSE so CPU generation shows word-by-word progress."""
+    sys_prompt = NPT_SYSTEM_PROMPT if req.task_type == "npt_json" else SQL_SYSTEM_PROMPT
+    user_content = (
+        req.user_input
+        if req.task_type == "npt_json"
+        else f"{VOLVE_SCHEMA_DDL}\n\nQuestion: {req.user_input}"
+    )
+
+    def _event_gen():
+        client = OpenAI(
+            base_url=req.base_url,
+            api_key=req.api_key or "ollama",
+            timeout=300.0,
+            max_retries=0,
+        )
+        t0 = time.perf_counter()
+        chunks: list[str] = []
+        reasoning_chunks: list[str] = []
+        tok_count = 0
+
+        try:
+            stream = client.chat.completions.create(
+                model=req.grpo_model,
+                messages=[
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                temperature=0.0,
+                max_tokens=req.max_tokens,
+                stream=True,
+            )
+            for event in stream:
+                if not event.choices:
+                    continue
+                delta = event.choices[0].delta
+                piece = getattr(delta, "content", None) or ""
+                r_piece = getattr(delta, "reasoning_content", None) or (
+                    (delta.model_extra or {}).get("reasoning_content")
+                    if hasattr(delta, "model_extra")
+                    else None
+                )
+                if r_piece:
+                    reasoning_chunks.append(str(r_piece))
+                    tok_count += 1
+                    payload = json.dumps(
+                        {
+                            "type": "delta",
+                            "text": str(r_piece),
+                            "tokens": tok_count,
+                            "elapsed": round(time.perf_counter() - t0, 1),
+                        }
+                    )
+                    yield f"data: {payload}\n\n"
+                if piece:
+                    chunks.append(piece)
+                    tok_count += 1
+                    payload = json.dumps(
+                        {
+                            "type": "delta",
+                            "text": piece,
+                            "tokens": tok_count,
+                            "elapsed": round(time.perf_counter() - t0, 1),
+                        }
+                    )
+                    yield f"data: {payload}\n\n"
+
+            elapsed = max(1e-6, time.perf_counter() - t0)
+            full_text = "".join(chunks)
+            if reasoning_chunks and "<think>" not in full_text:
+                full_text = f"<think>\n{''.join(reasoning_chunks).strip()}\n</think>\n{full_text.lstrip()}"
+
+            panel = _evaluate_model_response(
+                label=f"{req.grpo_model} (GRPO)",
+                completion_text=full_text,
+                task_type=req.task_type,
+                is_trap=req.is_trap,
+                gen_seconds=elapsed,
+                gen_tokens=max(1, tok_count),
+            )
+            done_payload = json.dumps({"type": "final", "mode": "live", "grpo": panel})
+            yield f"data: {done_payload}\n\n"
+        except Exception as exc:
+            err_payload = json.dumps({"type": "error", "detail": str(exc)})
+            yield f"data: {err_payload}\n\n"
+
+    return StreamingResponse(_event_gen(), media_type="text/event-stream")
 
 
 @app.post("/api/run")
